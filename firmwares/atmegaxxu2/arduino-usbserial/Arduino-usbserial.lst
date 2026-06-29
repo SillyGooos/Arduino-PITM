@@ -1,0 +1,3069 @@
+   1               		.file	"Arduino-usbserial.c"
+   2               	__SP_H__ = 0x3e
+   3               	__SP_L__ = 0x3d
+   4               	__SREG__ = 0x3f
+   5               	__tmp_reg__ = 0
+   6               	__zero_reg__ = 1
+   7               		.text
+   8               	.Ltext0:
+   9               		.cfi_sections	.debug_frame
+  10               		.section	.text.RingBuffer_Insert_Unmodified,"ax",@progbits
+  12               	RingBuffer_Insert_Unmodified:
+  13               	.LFB76:
+  14               		.file 1 "Lib/LightweightRingBuff.h"
+   1:Lib/LightweightRingBuff.h **** // /*
+   2:Lib/LightweightRingBuff.h **** //              LUFA Library
+   3:Lib/LightweightRingBuff.h **** //      Copyright (C) Dean Camera, 2010.
+   4:Lib/LightweightRingBuff.h **** 
+   5:Lib/LightweightRingBuff.h **** //   dean [at] fourwalledcubicle [dot] com
+   6:Lib/LightweightRingBuff.h **** //       www.fourwalledcubicle.com
+   7:Lib/LightweightRingBuff.h **** // */
+   8:Lib/LightweightRingBuff.h **** 
+   9:Lib/LightweightRingBuff.h **** // /*
+  10:Lib/LightweightRingBuff.h **** //   Copyright 2010  Dean Camera (dean [at] fourwalledcubicle [dot] com)
+  11:Lib/LightweightRingBuff.h **** 
+  12:Lib/LightweightRingBuff.h **** //   Permission to use, copy, modify, distribute, and sell this
+  13:Lib/LightweightRingBuff.h **** //   software and its documentation for any purpose is hereby granted
+  14:Lib/LightweightRingBuff.h **** //   without fee, provided that the above copyright notice appear in
+  15:Lib/LightweightRingBuff.h **** //   all copies and that both that the copyright notice and this
+  16:Lib/LightweightRingBuff.h **** //   permission notice and warranty disclaimer appear in supporting
+  17:Lib/LightweightRingBuff.h **** //   documentation, and that the name of the author not be used in
+  18:Lib/LightweightRingBuff.h **** //   advertising or publicity pertaining to distribution of the
+  19:Lib/LightweightRingBuff.h **** //   software without specific, written prior permission.
+  20:Lib/LightweightRingBuff.h **** 
+  21:Lib/LightweightRingBuff.h **** //   The author disclaim all warranties with regard to this
+  22:Lib/LightweightRingBuff.h **** //   software, including all implied warranties of merchantability
+  23:Lib/LightweightRingBuff.h **** //   and fitness.  In no event shall the author be liable for any
+  24:Lib/LightweightRingBuff.h **** //   special, indirect or consequential damages or any damages
+  25:Lib/LightweightRingBuff.h **** //   whatsoever resulting from loss of use, data or profits, whether
+  26:Lib/LightweightRingBuff.h **** //   in an action of contract, negligence or other tortious action,
+  27:Lib/LightweightRingBuff.h **** //   arising out of or in connection with the use or performance of
+  28:Lib/LightweightRingBuff.h **** //   this software.
+  29:Lib/LightweightRingBuff.h **** // */
+  30:Lib/LightweightRingBuff.h **** 
+  31:Lib/LightweightRingBuff.h **** // /** \file
+  32:Lib/LightweightRingBuff.h **** //  *
+  33:Lib/LightweightRingBuff.h **** //  *  Ultra lightweight ring buffer, for fast insertion/deletion.
+  34:Lib/LightweightRingBuff.h **** //  */
+  35:Lib/LightweightRingBuff.h **** 
+  36:Lib/LightweightRingBuff.h **** // #ifndef _ULW_RING_BUFF_H_
+  37:Lib/LightweightRingBuff.h **** // #define _ULW_RING_BUFF_H_
+  38:Lib/LightweightRingBuff.h **** 
+  39:Lib/LightweightRingBuff.h **** // 	/* Includes: */
+  40:Lib/LightweightRingBuff.h **** // 		#include <util/atomic.h>
+  41:Lib/LightweightRingBuff.h **** 
+  42:Lib/LightweightRingBuff.h **** // 		#include <stdint.h>
+  43:Lib/LightweightRingBuff.h **** // 		#include <stdbool.h>
+  44:Lib/LightweightRingBuff.h **** 
+  45:Lib/LightweightRingBuff.h **** // 	/* Defines: */
+  46:Lib/LightweightRingBuff.h **** // 		/** Size of each ring buffer, in data elements - must be between 1 and 255. */
+  47:Lib/LightweightRingBuff.h **** // 		#define BUFFER_SIZE         128
+  48:Lib/LightweightRingBuff.h **** 
+  49:Lib/LightweightRingBuff.h **** // 		/** Maximum number of data elements to buffer before forcing a flush.
+  50:Lib/LightweightRingBuff.h **** // 		 *  Must be less than BUFFER_SIZE
+  51:Lib/LightweightRingBuff.h **** // 		 */
+  52:Lib/LightweightRingBuff.h **** // 		#define BUFFER_NEARLY_FULL	96
+  53:Lib/LightweightRingBuff.h **** 
+  54:Lib/LightweightRingBuff.h **** // 		/** Type of data to store into the buffer. */
+  55:Lib/LightweightRingBuff.h **** // 		#define RingBuff_Data_t     uint8_t
+  56:Lib/LightweightRingBuff.h **** 
+  57:Lib/LightweightRingBuff.h **** // 		/** Datatype which may be used to store the count of data stored in a buffer, retrieved
+  58:Lib/LightweightRingBuff.h **** // 		 *  via a call to \ref RingBuffer_GetCount().
+  59:Lib/LightweightRingBuff.h **** // 		 */
+  60:Lib/LightweightRingBuff.h **** // 		#if (BUFFER_SIZE <= 0xFF)
+  61:Lib/LightweightRingBuff.h **** // 			#define RingBuff_Count_t   uint8_t
+  62:Lib/LightweightRingBuff.h **** // 		#else
+  63:Lib/LightweightRingBuff.h **** // 			#define RingBuff_Count_t   uint16_t
+  64:Lib/LightweightRingBuff.h **** // 		#endif
+  65:Lib/LightweightRingBuff.h **** 
+  66:Lib/LightweightRingBuff.h **** // 	/* Type Defines: */
+  67:Lib/LightweightRingBuff.h **** // 		/** Type define for a new ring buffer object. Buffers should be initialized via a call to
+  68:Lib/LightweightRingBuff.h **** // 		 *  \ref RingBuffer_InitBuffer() before use.
+  69:Lib/LightweightRingBuff.h **** // 		 */
+  70:Lib/LightweightRingBuff.h **** // 		typedef struct
+  71:Lib/LightweightRingBuff.h **** // 		{
+  72:Lib/LightweightRingBuff.h **** // 			RingBuff_Data_t  Buffer[BUFFER_SIZE]; /**< Internal ring buffer data, referenced by the buffe
+  73:Lib/LightweightRingBuff.h **** // 			RingBuff_Data_t* In; /**< Current storage location in the circular buffer */
+  74:Lib/LightweightRingBuff.h **** // 			RingBuff_Data_t* Out; /**< Current retrieval location in the circular buffer */
+  75:Lib/LightweightRingBuff.h **** // 			RingBuff_Count_t Count;
+  76:Lib/LightweightRingBuff.h **** // 		} RingBuff_t;
+  77:Lib/LightweightRingBuff.h **** 
+  78:Lib/LightweightRingBuff.h **** // 	/* Inline Functions: */
+  79:Lib/LightweightRingBuff.h **** // 		/** Initializes a ring buffer ready for use. Buffers must be initialized via this function
+  80:Lib/LightweightRingBuff.h **** // 		 *  before any operations are called upon them. Already initialized buffers may be reset
+  81:Lib/LightweightRingBuff.h **** // 		 *  by re-initializing them using this function.
+  82:Lib/LightweightRingBuff.h **** // 		 *
+  83:Lib/LightweightRingBuff.h **** // 		 *  \param[out] Buffer  Pointer to a ring buffer structure to initialize
+  84:Lib/LightweightRingBuff.h **** // 		 */
+  85:Lib/LightweightRingBuff.h **** // 		static inline void RingBuffer_InitBuffer(RingBuff_t* const Buffer)
+  86:Lib/LightweightRingBuff.h **** // 		{
+  87:Lib/LightweightRingBuff.h **** // 			ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+  88:Lib/LightweightRingBuff.h **** // 			{
+  89:Lib/LightweightRingBuff.h **** // 				Buffer->In  = Buffer->Buffer;
+  90:Lib/LightweightRingBuff.h **** // 				Buffer->Out = Buffer->Buffer;
+  91:Lib/LightweightRingBuff.h **** // 			}
+  92:Lib/LightweightRingBuff.h **** // 		}
+  93:Lib/LightweightRingBuff.h **** 
+  94:Lib/LightweightRingBuff.h **** // 		/** Retrieves the minimum number of bytes stored in a particular buffer. This value is compute
+  95:Lib/LightweightRingBuff.h **** // 		 *  by entering an atomic lock on the buffer while the IN and OUT locations are fetched, so th
+  96:Lib/LightweightRingBuff.h **** // 		 *  the buffer cannot be modified while the computation takes place. This value should be cach
+  97:Lib/LightweightRingBuff.h **** // 		 *  when reading out the contents of the buffer, so that as small a time as possible is spent
+  98:Lib/LightweightRingBuff.h **** // 		 *  in an atomic lock.
+  99:Lib/LightweightRingBuff.h **** // 		 *
+ 100:Lib/LightweightRingBuff.h **** // 		 *  \note The value returned by this function is guaranteed to only be the minimum number of b
+ 101:Lib/LightweightRingBuff.h **** // 		 *        stored in the given buffer; this value may change as other threads write new data an
+ 102:Lib/LightweightRingBuff.h **** // 		 *        the returned number should be used only to determine how many successive reads may s
+ 103:Lib/LightweightRingBuff.h **** // 		 *        be performed on the buffer.
+ 104:Lib/LightweightRingBuff.h **** // 		 *
+ 105:Lib/LightweightRingBuff.h **** // 		 *  \param[in] Buffer  Pointer to a ring buffer structure whose count is to be computed
+ 106:Lib/LightweightRingBuff.h **** // 		 */
+ 107:Lib/LightweightRingBuff.h **** // 		static inline RingBuff_Count_t RingBuffer_GetCount(RingBuff_t* const Buffer)
+ 108:Lib/LightweightRingBuff.h **** // 		{
+ 109:Lib/LightweightRingBuff.h **** // 			RingBuff_Count_t Count;
+ 110:Lib/LightweightRingBuff.h **** 
+ 111:Lib/LightweightRingBuff.h **** // 			ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 112:Lib/LightweightRingBuff.h **** // 			{
+ 113:Lib/LightweightRingBuff.h **** // 				Count = Buffer->Count;
+ 114:Lib/LightweightRingBuff.h **** // 			}
+ 115:Lib/LightweightRingBuff.h **** 
+ 116:Lib/LightweightRingBuff.h **** // 			return Count;
+ 117:Lib/LightweightRingBuff.h **** // 		}
+ 118:Lib/LightweightRingBuff.h **** 
+ 119:Lib/LightweightRingBuff.h **** // 		/** Atomically determines if the specified ring buffer contains any free space. This should
+ 120:Lib/LightweightRingBuff.h **** // 		 *  be tested before storing data to the buffer, to ensure that no data is lost due to a
+ 121:Lib/LightweightRingBuff.h **** // 		 *  buffer overrun.
+ 122:Lib/LightweightRingBuff.h **** // 		 *
+ 123:Lib/LightweightRingBuff.h **** // 		 *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 124:Lib/LightweightRingBuff.h **** // 		 *
+ 125:Lib/LightweightRingBuff.h **** // 		 *  \return Boolean true if the buffer contains no free space, false otherwise
+ 126:Lib/LightweightRingBuff.h **** // 		 */
+ 127:Lib/LightweightRingBuff.h **** // 		static inline bool RingBuffer_IsFull(RingBuff_t* const Buffer)
+ 128:Lib/LightweightRingBuff.h **** // 		{
+ 129:Lib/LightweightRingBuff.h **** // 			return (RingBuffer_GetCount(Buffer) == BUFFER_SIZE);
+ 130:Lib/LightweightRingBuff.h **** // 		}
+ 131:Lib/LightweightRingBuff.h **** 
+ 132:Lib/LightweightRingBuff.h **** // 		/** Atomically determines if the specified ring buffer contains any data. This should
+ 133:Lib/LightweightRingBuff.h **** // 		 *  be tested before removing data from the buffer, to ensure that the buffer does not
+ 134:Lib/LightweightRingBuff.h **** // 		 *  underflow.
+ 135:Lib/LightweightRingBuff.h **** // 		 *
+ 136:Lib/LightweightRingBuff.h **** // 		 *  If the data is to be removed in a loop, store the total number of bytes stored in the
+ 137:Lib/LightweightRingBuff.h **** // 		 *  buffer (via a call to the \ref RingBuffer_GetCount() function) in a temporary variable
+ 138:Lib/LightweightRingBuff.h **** // 		 *  to reduce the time spent in atomicity locks.
+ 139:Lib/LightweightRingBuff.h **** // 		 *
+ 140:Lib/LightweightRingBuff.h **** // 		 *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 141:Lib/LightweightRingBuff.h **** // 		 *
+ 142:Lib/LightweightRingBuff.h **** // 		 *  \return Boolean true if the buffer contains no free space, false otherwise
+ 143:Lib/LightweightRingBuff.h **** // 		 */
+ 144:Lib/LightweightRingBuff.h **** // 		static inline bool RingBuffer_IsEmpty(RingBuff_t* const Buffer)
+ 145:Lib/LightweightRingBuff.h **** // 		{
+ 146:Lib/LightweightRingBuff.h **** // 			return (RingBuffer_GetCount(Buffer) == 0);
+ 147:Lib/LightweightRingBuff.h **** // 		}
+ 148:Lib/LightweightRingBuff.h **** 
+ 149:Lib/LightweightRingBuff.h **** // 		/** Inserts an element into the ring buffer.
+ 150:Lib/LightweightRingBuff.h **** // 		 *
+ 151:Lib/LightweightRingBuff.h **** // 		 *  \note Only one execution thread (main program thread or an ISR) may insert into a single b
+ 152:Lib/LightweightRingBuff.h **** // 		 *        otherwise data corruption may occur. Insertion and removal may occur from different 
+ 153:Lib/LightweightRingBuff.h **** // 		 *        threads.
+ 154:Lib/LightweightRingBuff.h **** // 		 *
+ 155:Lib/LightweightRingBuff.h **** // 		 *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 156:Lib/LightweightRingBuff.h **** // 		 *  \param[in]     Data    Data element to insert into the buffer
+ 157:Lib/LightweightRingBuff.h **** // 		 */
+ 158:Lib/LightweightRingBuff.h **** // 		static inline void RingBuffer_Insert(RingBuff_t* const Buffer,
+ 159:Lib/LightweightRingBuff.h **** // 		                                     const RingBuff_Data_t Data)
+ 160:Lib/LightweightRingBuff.h **** // 		{
+ 161:Lib/LightweightRingBuff.h **** // 			*Buffer->In = Data;
+ 162:Lib/LightweightRingBuff.h **** 
+ 163:Lib/LightweightRingBuff.h **** // 			if (++Buffer->In == &Buffer->Buffer[BUFFER_SIZE])
+ 164:Lib/LightweightRingBuff.h **** // 			  Buffer->In = Buffer->Buffer;
+ 165:Lib/LightweightRingBuff.h **** 
+ 166:Lib/LightweightRingBuff.h **** // 			ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 167:Lib/LightweightRingBuff.h **** // 			{
+ 168:Lib/LightweightRingBuff.h **** // 				Buffer->Count++;
+ 169:Lib/LightweightRingBuff.h **** // 			}
+ 170:Lib/LightweightRingBuff.h **** // 		}
+ 171:Lib/LightweightRingBuff.h **** 
+ 172:Lib/LightweightRingBuff.h **** // 		/** Removes an element from the ring buffer.
+ 173:Lib/LightweightRingBuff.h **** // 		 *
+ 174:Lib/LightweightRingBuff.h **** // 		 *  \note Only one execution thread (main program thread or an ISR) may remove from a single b
+ 175:Lib/LightweightRingBuff.h **** // 		 *        otherwise data corruption may occur. Insertion and removal may occur from different 
+ 176:Lib/LightweightRingBuff.h **** // 		 *        threads.
+ 177:Lib/LightweightRingBuff.h **** // 		 *
+ 178:Lib/LightweightRingBuff.h **** // 		 *  \param[in,out] Buffer  Pointer to a ring buffer structure to retrieve from
+ 179:Lib/LightweightRingBuff.h **** // 		 *
+ 180:Lib/LightweightRingBuff.h **** // 		 *  \return Next data element stored in the buffer
+ 181:Lib/LightweightRingBuff.h **** // 		 */
+ 182:Lib/LightweightRingBuff.h **** // 		static inline RingBuff_Data_t RingBuffer_Remove(RingBuff_t* const Buffer)
+ 183:Lib/LightweightRingBuff.h **** // 		{
+ 184:Lib/LightweightRingBuff.h **** // 			RingBuff_Data_t Data = *Buffer->Out;
+ 185:Lib/LightweightRingBuff.h **** 
+ 186:Lib/LightweightRingBuff.h **** // 			if (++Buffer->Out == &Buffer->Buffer[BUFFER_SIZE])
+ 187:Lib/LightweightRingBuff.h **** // 			  Buffer->Out = Buffer->Buffer;
+ 188:Lib/LightweightRingBuff.h **** 
+ 189:Lib/LightweightRingBuff.h **** // 			ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 190:Lib/LightweightRingBuff.h **** // 			{
+ 191:Lib/LightweightRingBuff.h **** // 				Buffer->Count--;
+ 192:Lib/LightweightRingBuff.h **** // 			}
+ 193:Lib/LightweightRingBuff.h **** 
+ 194:Lib/LightweightRingBuff.h **** // 			return Data;
+ 195:Lib/LightweightRingBuff.h **** // 		}
+ 196:Lib/LightweightRingBuff.h **** 
+ 197:Lib/LightweightRingBuff.h **** // #endif
+ 198:Lib/LightweightRingBuff.h **** 
+ 199:Lib/LightweightRingBuff.h **** // /*
+ 200:Lib/LightweightRingBuff.h **** // 			 LUFA Library
+ 201:Lib/LightweightRingBuff.h **** // 	 Copyright (C) Dean Camera, 2010.
+ 202:Lib/LightweightRingBuff.h **** 
+ 203:Lib/LightweightRingBuff.h **** //   dean [at] fourwalledcubicle [dot] com
+ 204:Lib/LightweightRingBuff.h **** // 	  www.fourwalledcubicle.com
+ 205:Lib/LightweightRingBuff.h **** // */
+ 206:Lib/LightweightRingBuff.h **** 
+ 207:Lib/LightweightRingBuff.h **** // /*
+ 208:Lib/LightweightRingBuff.h **** //   Copyright 2010  Dean Camera (dean [at] fourwalledcubicle [dot] com)
+ 209:Lib/LightweightRingBuff.h **** 
+ 210:Lib/LightweightRingBuff.h **** //   Permission to use, copy, modify, distribute, and sell this
+ 211:Lib/LightweightRingBuff.h **** //   software and its documentation for any purpose is hereby granted
+ 212:Lib/LightweightRingBuff.h **** //   without fee, provided that the above copyright notice appear in
+ 213:Lib/LightweightRingBuff.h **** //   all copies and that both that the copyright notice and this
+ 214:Lib/LightweightRingBuff.h **** //   permission notice and warranty disclaimer appear in supporting
+ 215:Lib/LightweightRingBuff.h **** //   documentation, and that the name of the author not be used in
+ 216:Lib/LightweightRingBuff.h **** //   advertising or publicity pertaining to distribution of the
+ 217:Lib/LightweightRingBuff.h **** //   software without specific, written prior permission.
+ 218:Lib/LightweightRingBuff.h **** 
+ 219:Lib/LightweightRingBuff.h **** //   The author disclaim all warranties with regard to this
+ 220:Lib/LightweightRingBuff.h **** //   software, including all implied warranties of merchantability
+ 221:Lib/LightweightRingBuff.h **** //   and fitness.  In no event shall the author be liable for any
+ 222:Lib/LightweightRingBuff.h **** //   special, indirect or consequential damages or any damages
+ 223:Lib/LightweightRingBuff.h **** //   whatsoever resulting from loss of use, data or profits, whether
+ 224:Lib/LightweightRingBuff.h **** //   in an action of contract, negligence or other tortious action,
+ 225:Lib/LightweightRingBuff.h **** //   arising out of or in connection with the use or performance of
+ 226:Lib/LightweightRingBuff.h **** //   this software.
+ 227:Lib/LightweightRingBuff.h **** // */
+ 228:Lib/LightweightRingBuff.h **** 
+ 229:Lib/LightweightRingBuff.h **** // /** \file
+ 230:Lib/LightweightRingBuff.h **** //  *
+ 231:Lib/LightweightRingBuff.h **** //  *  Ultra lightweight ring buffer, for fast insertion/deletion.
+ 232:Lib/LightweightRingBuff.h **** //  */
+ 233:Lib/LightweightRingBuff.h **** 
+ 234:Lib/LightweightRingBuff.h **** //  #ifndef _ULW_RING_BUFF_H_
+ 235:Lib/LightweightRingBuff.h **** //  #define _ULW_RING_BUFF_H_
+ 236:Lib/LightweightRingBuff.h **** 
+ 237:Lib/LightweightRingBuff.h **** //   /* Includes: */
+ 238:Lib/LightweightRingBuff.h **** //  #include <util/atomic.h>
+ 239:Lib/LightweightRingBuff.h **** 
+ 240:Lib/LightweightRingBuff.h **** //  #include <stdint.h>
+ 241:Lib/LightweightRingBuff.h **** //  #include <stdbool.h>
+ 242:Lib/LightweightRingBuff.h **** 
+ 243:Lib/LightweightRingBuff.h **** //  /* Defines: */
+ 244:Lib/LightweightRingBuff.h **** // 	 /** Size of each ring buffer, in data elements - must be between 1 and 255. */
+ 245:Lib/LightweightRingBuff.h **** //  #define BUFFER_SIZE         128
+ 246:Lib/LightweightRingBuff.h **** 
+ 247:Lib/LightweightRingBuff.h **** //  /** Maximum number of data elements to buffer before forcing a flush.
+ 248:Lib/LightweightRingBuff.h **** //   *  Must be less than BUFFER_SIZE
+ 249:Lib/LightweightRingBuff.h **** //   */
+ 250:Lib/LightweightRingBuff.h **** //  #define BUFFER_NEARLY_FULL	96
+ 251:Lib/LightweightRingBuff.h **** 
+ 252:Lib/LightweightRingBuff.h **** //   /** Type of data to store into the buffer. */
+ 253:Lib/LightweightRingBuff.h **** //  #define RingBuff_Data_t     uint8_t
+ 254:Lib/LightweightRingBuff.h **** 
+ 255:Lib/LightweightRingBuff.h **** //  /** Datatype which may be used to store the count of data stored in a buffer, retrieved
+ 256:Lib/LightweightRingBuff.h **** //   *  via a call to \ref RingBuffer_GetCount().
+ 257:Lib/LightweightRingBuff.h **** //   */
+ 258:Lib/LightweightRingBuff.h **** //  #if (BUFFER_SIZE <= 0xFF)
+ 259:Lib/LightweightRingBuff.h **** //  #define RingBuff_Count_t   uint8_t
+ 260:Lib/LightweightRingBuff.h **** //  #else
+ 261:Lib/LightweightRingBuff.h **** //  #define RingBuff_Count_t   uint16_t
+ 262:Lib/LightweightRingBuff.h **** //  #endif
+ 263:Lib/LightweightRingBuff.h **** 
+ 264:Lib/LightweightRingBuff.h **** //   /* Type Defines: */
+ 265:Lib/LightweightRingBuff.h **** // 	  /** Type define for a new ring buffer object. Buffers should be initialized via a call to
+ 266:Lib/LightweightRingBuff.h **** // 	   *  \ref RingBuffer_InitBuffer() before use.
+ 267:Lib/LightweightRingBuff.h **** // 	   */
+ 268:Lib/LightweightRingBuff.h **** //  typedef struct
+ 269:Lib/LightweightRingBuff.h **** //  {
+ 270:Lib/LightweightRingBuff.h **** // 	 RingBuff_Data_t  Buffer[BUFFER_SIZE]; /**< Internal ring buffer data, referenced by the buffer
+ 271:Lib/LightweightRingBuff.h **** // 	 RingBuff_Data_t* In; /**< Current storage location in the circular buffer */
+ 272:Lib/LightweightRingBuff.h **** // 	 RingBuff_Data_t* Out; /**< Current retrieval location in the circular buffer */
+ 273:Lib/LightweightRingBuff.h **** // 	 RingBuff_Count_t Count;
+ 274:Lib/LightweightRingBuff.h **** // 	 bool is_blocking; /**< Flag to indicate if the buffer is blocking or not */
+ 275:Lib/LightweightRingBuff.h **** // 	 uint8_t withheld_bytes;
+ 276:Lib/LightweightRingBuff.h **** //  } RingBuff_t;
+ 277:Lib/LightweightRingBuff.h **** 
+ 278:Lib/LightweightRingBuff.h **** //  static inline void RingBuffer_Insert_Unmodified(RingBuff_t* const Buffer, const uint8_t Data);
+ 279:Lib/LightweightRingBuff.h **** 
+ 280:Lib/LightweightRingBuff.h **** //  /* Inline Functions: */
+ 281:Lib/LightweightRingBuff.h **** // 	 /** Initializes a ring buffer ready for use. Buffers must be initialized via this function
+ 282:Lib/LightweightRingBuff.h **** // 	  *  before any operations are called upon them. Already initialized buffers may be reset
+ 283:Lib/LightweightRingBuff.h **** // 	  *  by re-initializing them using this function.
+ 284:Lib/LightweightRingBuff.h **** // 	  *
+ 285:Lib/LightweightRingBuff.h **** // 	  *  \param[out] Buffer  Pointer to a ring buffer structure to initialize
+ 286:Lib/LightweightRingBuff.h **** // 	  */
+ 287:Lib/LightweightRingBuff.h **** //  static inline void RingBuffer_InitBuffer(RingBuff_t* const Buffer)
+ 288:Lib/LightweightRingBuff.h **** //  {
+ 289:Lib/LightweightRingBuff.h **** // 	 ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 290:Lib/LightweightRingBuff.h **** // 	 {
+ 291:Lib/LightweightRingBuff.h **** // 		 Buffer->In = Buffer->Buffer;
+ 292:Lib/LightweightRingBuff.h **** // 		 Buffer->Out = Buffer->Buffer;
+ 293:Lib/LightweightRingBuff.h **** // 	 }
+ 294:Lib/LightweightRingBuff.h **** //  }
+ 295:Lib/LightweightRingBuff.h **** 
+ 296:Lib/LightweightRingBuff.h **** //  /** Retrieves the minimum number of bytes stored in a particular buffer. This value is computed
+ 297:Lib/LightweightRingBuff.h **** //   *  by entering an atomic lock on the buffer while the IN and OUT locations are fetched, so tha
+ 298:Lib/LightweightRingBuff.h **** //   *  the buffer cannot be modified while the computation takes place. This value should be cache
+ 299:Lib/LightweightRingBuff.h **** //   *  when reading out the contents of the buffer, so that as small a time as possible is spent
+ 300:Lib/LightweightRingBuff.h **** //   *  in an atomic lock.
+ 301:Lib/LightweightRingBuff.h **** //   *
+ 302:Lib/LightweightRingBuff.h **** //   *  \note The value returned by this function is guaranteed to only be the minimum number of by
+ 303:Lib/LightweightRingBuff.h **** //   *        stored in the given buffer; this value may change as other threads write new data and
+ 304:Lib/LightweightRingBuff.h **** //   *        the returned number should be used only to determine how many successive reads may sa
+ 305:Lib/LightweightRingBuff.h **** //   *        be performed on the buffer.
+ 306:Lib/LightweightRingBuff.h **** //   *
+ 307:Lib/LightweightRingBuff.h **** //   *  \param[in] Buffer  Pointer to a ring buffer structure whose count is to be computed
+ 308:Lib/LightweightRingBuff.h **** //   */
+ 309:Lib/LightweightRingBuff.h **** //  static inline RingBuff_Count_t RingBuffer_GetCount(RingBuff_t* const Buffer)
+ 310:Lib/LightweightRingBuff.h **** //  {
+ 311:Lib/LightweightRingBuff.h **** // 	 RingBuff_Count_t Count;
+ 312:Lib/LightweightRingBuff.h **** 
+ 313:Lib/LightweightRingBuff.h **** // 	 ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 314:Lib/LightweightRingBuff.h **** // 	 {
+ 315:Lib/LightweightRingBuff.h **** // 		 Count = Buffer->Count;
+ 316:Lib/LightweightRingBuff.h **** // 	 }
+ 317:Lib/LightweightRingBuff.h **** 
+ 318:Lib/LightweightRingBuff.h **** // 	 return Count;
+ 319:Lib/LightweightRingBuff.h **** //  }
+ 320:Lib/LightweightRingBuff.h **** 
+ 321:Lib/LightweightRingBuff.h **** //  /** Atomically determines if the specified ring buffer contains any free space. This should
+ 322:Lib/LightweightRingBuff.h **** //   *  be tested before storing data to the buffer, to ensure that no data is lost due to a
+ 323:Lib/LightweightRingBuff.h **** //   *  buffer overrun.
+ 324:Lib/LightweightRingBuff.h **** //   *
+ 325:Lib/LightweightRingBuff.h **** //   *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 326:Lib/LightweightRingBuff.h **** //   *
+ 327:Lib/LightweightRingBuff.h **** //   *  \return Boolean true if the buffer contains no free space, false otherwise
+ 328:Lib/LightweightRingBuff.h **** //   */
+ 329:Lib/LightweightRingBuff.h **** //  static inline bool RingBuffer_IsFull(RingBuff_t* const Buffer)
+ 330:Lib/LightweightRingBuff.h **** //  {
+ 331:Lib/LightweightRingBuff.h **** // 	 return (RingBuffer_GetCount(Buffer) == BUFFER_SIZE);
+ 332:Lib/LightweightRingBuff.h **** //  }
+ 333:Lib/LightweightRingBuff.h **** 
+ 334:Lib/LightweightRingBuff.h **** //  /** Atomically determines if the specified ring buffer contains any data. This should
+ 335:Lib/LightweightRingBuff.h **** //   *  be tested before removing data from the buffer, to ensure that the buffer does not
+ 336:Lib/LightweightRingBuff.h **** //   *  underflow.
+ 337:Lib/LightweightRingBuff.h **** //   *
+ 338:Lib/LightweightRingBuff.h **** //   *  If the data is to be removed in a loop, store the total number of bytes stored in the
+ 339:Lib/LightweightRingBuff.h **** //   *  buffer (via a call to the \ref RingBuffer_GetCount() function) in a temporary variable
+ 340:Lib/LightweightRingBuff.h **** //   *  to reduce the time spent in atomicity locks.
+ 341:Lib/LightweightRingBuff.h **** //   *
+ 342:Lib/LightweightRingBuff.h **** //   *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 343:Lib/LightweightRingBuff.h **** //   *
+ 344:Lib/LightweightRingBuff.h **** //   *  \return Boolean true if the buffer contains no free space, false otherwise
+ 345:Lib/LightweightRingBuff.h **** //   */
+ 346:Lib/LightweightRingBuff.h **** //  static inline bool RingBuffer_IsEmpty(RingBuff_t* const Buffer)
+ 347:Lib/LightweightRingBuff.h **** //  {
+ 348:Lib/LightweightRingBuff.h **** // 	 return (RingBuffer_GetCount(Buffer) == 0);
+ 349:Lib/LightweightRingBuff.h **** //  }
+ 350:Lib/LightweightRingBuff.h **** 
+ 351:Lib/LightweightRingBuff.h **** //  /** Inserts an element into the ring buffer.
+ 352:Lib/LightweightRingBuff.h **** //   *
+ 353:Lib/LightweightRingBuff.h **** //   *  \note Only one execution thread (main program thread or an ISR) may insert into a single bu
+ 354:Lib/LightweightRingBuff.h **** //   *        otherwise data corruption may occur. Insertion and removal may occur from different e
+ 355:Lib/LightweightRingBuff.h **** //   *        threads.
+ 356:Lib/LightweightRingBuff.h **** //   *
+ 357:Lib/LightweightRingBuff.h **** //   *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 358:Lib/LightweightRingBuff.h **** //   *  \param[in]     Data    Data element to insert into the buffer
+ 359:Lib/LightweightRingBuff.h **** //   */
+ 360:Lib/LightweightRingBuff.h **** //  static inline void RingBuffer_Insert(RingBuff_t* const Buffer,
+ 361:Lib/LightweightRingBuff.h **** // 	 const RingBuff_Data_t Data)
+ 362:Lib/LightweightRingBuff.h **** //  {
+ 363:Lib/LightweightRingBuff.h **** 
+ 364:Lib/LightweightRingBuff.h **** // 	 // we will search fdor the sequience 0x1E 0x95 0x0F
+ 365:Lib/LightweightRingBuff.h **** // 	 if (Buffer->is_blocking == false) {
+ 366:Lib/LightweightRingBuff.h **** // 		 if (Data == 0x1E) {
+ 367:Lib/LightweightRingBuff.h **** // 			 Buffer->is_blocking = true;
+ 368:Lib/LightweightRingBuff.h **** // 			 Buffer->withheld_bytes = 1;
+ 369:Lib/LightweightRingBuff.h **** // 		 } else {
+ 370:Lib/LightweightRingBuff.h **** // 			 RingBuffer_Insert_Unmodified(Buffer, Data);
+ 371:Lib/LightweightRingBuff.h **** // 		 }
+ 372:Lib/LightweightRingBuff.h **** // 	 } else {
+ 373:Lib/LightweightRingBuff.h **** // 		 if (Data == 0x95) {
+ 374:Lib/LightweightRingBuff.h **** // 			 Buffer->withheld_bytes++;
+ 375:Lib/LightweightRingBuff.h **** // 		 } else if (Data == 0x0F && Buffer->withheld_bytes == 2) {
+ 376:Lib/LightweightRingBuff.h **** // 			 Buffer->is_blocking = false;
+ 377:Lib/LightweightRingBuff.h **** // 			 Buffer->withheld_bytes = 0;
+ 378:Lib/LightweightRingBuff.h **** // 			 RingBuffer_Insert_Unmodified(Buffer, 0xAb);
+ 379:Lib/LightweightRingBuff.h **** // 			 RingBuffer_Insert_Unmodified(Buffer, 0xCD);
+ 380:Lib/LightweightRingBuff.h **** // 			 RingBuffer_Insert_Unmodified(Buffer, 0xEF);
+ 381:Lib/LightweightRingBuff.h **** // 		 } else {
+ 382:Lib/LightweightRingBuff.h **** // 			 // restore the state as if we never entered the blocking state
+ 383:Lib/LightweightRingBuff.h **** // 			 char restore_bytes[] = {0x1E, 0x95, 0x0F};
+ 384:Lib/LightweightRingBuff.h **** // 			 for (int i = 0; i < Buffer->withheld_bytes; i++) {
+ 385:Lib/LightweightRingBuff.h **** // 				 RingBuffer_Insert_Unmodified(Buffer, restore_bytes[i]);
+ 386:Lib/LightweightRingBuff.h **** // 			 }
+ 387:Lib/LightweightRingBuff.h **** // 			 RingBuffer_Insert_Unmodified(Buffer, Data);
+ 388:Lib/LightweightRingBuff.h **** // 			 Buffer->is_blocking = false;
+ 389:Lib/LightweightRingBuff.h **** // 		 }
+ 390:Lib/LightweightRingBuff.h **** // 	 }
+ 391:Lib/LightweightRingBuff.h **** //  }
+ 392:Lib/LightweightRingBuff.h **** 
+ 393:Lib/LightweightRingBuff.h **** //  // a copy of ring buffer insert so i can retain the normal functionality
+ 394:Lib/LightweightRingBuff.h **** //  static inline void RingBuffer_Insert_Unmodified(RingBuff_t* const Buffer,
+ 395:Lib/LightweightRingBuff.h **** // 	 const RingBuff_Data_t Data)
+ 396:Lib/LightweightRingBuff.h **** //  {
+ 397:Lib/LightweightRingBuff.h **** // 	 *Buffer->In = Data;
+ 398:Lib/LightweightRingBuff.h **** 
+ 399:Lib/LightweightRingBuff.h **** // 	 if (++Buffer->In == &Buffer->Buffer[BUFFER_SIZE])
+ 400:Lib/LightweightRingBuff.h **** // 		 Buffer->In = Buffer->Buffer;
+ 401:Lib/LightweightRingBuff.h **** 
+ 402:Lib/LightweightRingBuff.h **** // 	 ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 403:Lib/LightweightRingBuff.h **** // 	 {
+ 404:Lib/LightweightRingBuff.h **** // 		 Buffer->Count++;
+ 405:Lib/LightweightRingBuff.h **** // 	 }
+ 406:Lib/LightweightRingBuff.h **** //  }
+ 407:Lib/LightweightRingBuff.h **** //  /** Removes an element from the ring buffer.
+ 408:Lib/LightweightRingBuff.h **** //   *
+ 409:Lib/LightweightRingBuff.h **** //   *  \note Only one execution thread (main program thread or an ISR) may remove from a single bu
+ 410:Lib/LightweightRingBuff.h **** //   *        otherwise data corruption may occur. Insertion and removal may occur from different e
+ 411:Lib/LightweightRingBuff.h **** //   *        threads.
+ 412:Lib/LightweightRingBuff.h **** //   *
+ 413:Lib/LightweightRingBuff.h **** //   *  \param[in,out] Buffer  Pointer to a ring buffer structure to retrieve from
+ 414:Lib/LightweightRingBuff.h **** //   *
+ 415:Lib/LightweightRingBuff.h **** //   *  \return Next data element stored in the buffer
+ 416:Lib/LightweightRingBuff.h **** //   */
+ 417:Lib/LightweightRingBuff.h **** //  static inline RingBuff_Data_t RingBuffer_Remove(RingBuff_t* const Buffer)
+ 418:Lib/LightweightRingBuff.h **** //  {
+ 419:Lib/LightweightRingBuff.h **** // 	 RingBuff_Data_t Data = *Buffer->Out;
+ 420:Lib/LightweightRingBuff.h **** 
+ 421:Lib/LightweightRingBuff.h **** // 	 if (++Buffer->Out == &Buffer->Buffer[BUFFER_SIZE])
+ 422:Lib/LightweightRingBuff.h **** // 		 Buffer->Out = Buffer->Buffer;
+ 423:Lib/LightweightRingBuff.h **** 
+ 424:Lib/LightweightRingBuff.h **** // 	 ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 425:Lib/LightweightRingBuff.h **** // 	 {
+ 426:Lib/LightweightRingBuff.h **** // 		 Buffer->Count--;
+ 427:Lib/LightweightRingBuff.h **** // 	 }
+ 428:Lib/LightweightRingBuff.h **** 
+ 429:Lib/LightweightRingBuff.h **** // 	 return Data;
+ 430:Lib/LightweightRingBuff.h **** //  }
+ 431:Lib/LightweightRingBuff.h **** 
+ 432:Lib/LightweightRingBuff.h **** //  #endif
+ 433:Lib/LightweightRingBuff.h **** 
+ 434:Lib/LightweightRingBuff.h **** /*
+ 435:Lib/LightweightRingBuff.h **** 			 LUFA Library
+ 436:Lib/LightweightRingBuff.h **** 	 Copyright (C) Dean Camera, 2010.
+ 437:Lib/LightweightRingBuff.h **** 
+ 438:Lib/LightweightRingBuff.h ****   dean [at] fourwalledcubicle [dot] com
+ 439:Lib/LightweightRingBuff.h **** 	  www.fourwalledcubicle.com
+ 440:Lib/LightweightRingBuff.h **** */
+ 441:Lib/LightweightRingBuff.h **** 
+ 442:Lib/LightweightRingBuff.h **** /*
+ 443:Lib/LightweightRingBuff.h ****   Copyright 2010  Dean Camera (dean [at] fourwalledcubicle [dot] com)
+ 444:Lib/LightweightRingBuff.h **** 
+ 445:Lib/LightweightRingBuff.h ****   Permission to use, copy, modify, distribute, and sell this
+ 446:Lib/LightweightRingBuff.h ****   software and its documentation for any purpose is hereby granted
+ 447:Lib/LightweightRingBuff.h ****   without fee, provided that the above copyright notice appear in
+ 448:Lib/LightweightRingBuff.h ****   all copies and that both that the copyright notice and this
+ 449:Lib/LightweightRingBuff.h ****   permission notice and warranty disclaimer appear in supporting
+ 450:Lib/LightweightRingBuff.h ****   documentation, and that the name of the author not be used in
+ 451:Lib/LightweightRingBuff.h ****   advertising or publicity pertaining to distribution of the
+ 452:Lib/LightweightRingBuff.h ****   software without specific, written prior permission.
+ 453:Lib/LightweightRingBuff.h **** 
+ 454:Lib/LightweightRingBuff.h ****   The author disclaim all warranties with regard to this
+ 455:Lib/LightweightRingBuff.h ****   software, including all implied warranties of merchantability
+ 456:Lib/LightweightRingBuff.h ****   and fitness.  In no event shall the author be liable for any
+ 457:Lib/LightweightRingBuff.h ****   special, indirect or consequential damages or any damages
+ 458:Lib/LightweightRingBuff.h ****   whatsoever resulting from loss of use, data or profits, whether
+ 459:Lib/LightweightRingBuff.h ****   in an action of contract, negligence or other tortious action,
+ 460:Lib/LightweightRingBuff.h ****   arising out of or in connection with the use or performance of
+ 461:Lib/LightweightRingBuff.h ****   this software.
+ 462:Lib/LightweightRingBuff.h **** */
+ 463:Lib/LightweightRingBuff.h **** 
+ 464:Lib/LightweightRingBuff.h **** /** \file
+ 465:Lib/LightweightRingBuff.h ****  *
+ 466:Lib/LightweightRingBuff.h ****  *  Ultra lightweight ring buffer, for fast insertion/deletion.
+ 467:Lib/LightweightRingBuff.h ****  */
+ 468:Lib/LightweightRingBuff.h **** 
+ 469:Lib/LightweightRingBuff.h **** #ifndef _ULW_RING_BUFF_H_
+ 470:Lib/LightweightRingBuff.h **** #define _ULW_RING_BUFF_H_
+ 471:Lib/LightweightRingBuff.h **** 
+ 472:Lib/LightweightRingBuff.h **** /* Includes: */
+ 473:Lib/LightweightRingBuff.h **** #include <util/atomic.h>
+ 474:Lib/LightweightRingBuff.h **** 
+ 475:Lib/LightweightRingBuff.h **** #include <stdint.h>
+ 476:Lib/LightweightRingBuff.h **** #include <stdbool.h>
+ 477:Lib/LightweightRingBuff.h **** 
+ 478:Lib/LightweightRingBuff.h **** /* Defines: */
+ 479:Lib/LightweightRingBuff.h **** /** Size of each ring buffer, in data elements - must be between 1 and 255. */
+ 480:Lib/LightweightRingBuff.h **** #define BUFFER_SIZE 128
+ 481:Lib/LightweightRingBuff.h **** 
+ 482:Lib/LightweightRingBuff.h **** /** Maximum number of data elements to buffer before forcing a flush.
+ 483:Lib/LightweightRingBuff.h ****  *  Must be less than BUFFER_SIZE
+ 484:Lib/LightweightRingBuff.h ****  */
+ 485:Lib/LightweightRingBuff.h **** #define BUFFER_NEARLY_FULL 96
+ 486:Lib/LightweightRingBuff.h **** 
+ 487:Lib/LightweightRingBuff.h **** /** Type of data to store into the buffer. */
+ 488:Lib/LightweightRingBuff.h **** #define RingBuff_Data_t uint8_t
+ 489:Lib/LightweightRingBuff.h **** 
+ 490:Lib/LightweightRingBuff.h **** /** Datatype which may be used to store the count of data stored in a buffer, retrieved
+ 491:Lib/LightweightRingBuff.h ****  *  via a call to \ref RingBuffer_GetCount().
+ 492:Lib/LightweightRingBuff.h ****  */
+ 493:Lib/LightweightRingBuff.h **** #if (BUFFER_SIZE <= 0xFF)
+ 494:Lib/LightweightRingBuff.h **** #define RingBuff_Count_t uint8_t
+ 495:Lib/LightweightRingBuff.h **** #else
+ 496:Lib/LightweightRingBuff.h **** #define RingBuff_Count_t uint16_t
+ 497:Lib/LightweightRingBuff.h **** #endif
+ 498:Lib/LightweightRingBuff.h **** 
+ 499:Lib/LightweightRingBuff.h **** /* Type Defines: */
+ 500:Lib/LightweightRingBuff.h **** /** Type define for a new ring buffer object. Buffers should be initialized via a call to
+ 501:Lib/LightweightRingBuff.h ****  *  \ref RingBuffer_InitBuffer() before use.
+ 502:Lib/LightweightRingBuff.h ****  */
+ 503:Lib/LightweightRingBuff.h **** typedef struct
+ 504:Lib/LightweightRingBuff.h **** {
+ 505:Lib/LightweightRingBuff.h **** 	RingBuff_Data_t Buffer[BUFFER_SIZE]; /**< Internal ring buffer data, referenced by the buffer poin
+ 506:Lib/LightweightRingBuff.h **** 	RingBuff_Data_t *In;				 /**< Current storage location in the circular buffer */
+ 507:Lib/LightweightRingBuff.h **** 	RingBuff_Data_t *Out;				 /**< Current retrieval location in the circular buffer */
+ 508:Lib/LightweightRingBuff.h **** 	RingBuff_Count_t Count;
+ 509:Lib/LightweightRingBuff.h **** 	bool is_blocking; /**< Flag to indicate if the buffer is blocking or not */
+ 510:Lib/LightweightRingBuff.h **** 	uint8_t withheld_bytes;
+ 511:Lib/LightweightRingBuff.h **** } RingBuff_t;
+ 512:Lib/LightweightRingBuff.h **** 
+ 513:Lib/LightweightRingBuff.h **** static inline void RingBuffer_Insert_Unmodified(RingBuff_t *const Buffer, const uint8_t Data);
+ 514:Lib/LightweightRingBuff.h **** 
+ 515:Lib/LightweightRingBuff.h **** /* Inline Functions: */
+ 516:Lib/LightweightRingBuff.h **** /** Initializes a ring buffer ready for use. Buffers must be initialized via this function
+ 517:Lib/LightweightRingBuff.h ****  *  before any operations are called upon them. Already initialized buffers may be reset
+ 518:Lib/LightweightRingBuff.h ****  *  by re-initializing them using this function.
+ 519:Lib/LightweightRingBuff.h ****  *
+ 520:Lib/LightweightRingBuff.h ****  *  \param[out] Buffer  Pointer to a ring buffer structure to initialize
+ 521:Lib/LightweightRingBuff.h ****  */
+ 522:Lib/LightweightRingBuff.h **** static inline void RingBuffer_InitBuffer(RingBuff_t *const Buffer)
+ 523:Lib/LightweightRingBuff.h **** {
+ 524:Lib/LightweightRingBuff.h **** 	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 525:Lib/LightweightRingBuff.h **** 	{
+ 526:Lib/LightweightRingBuff.h **** 		Buffer->In = Buffer->Buffer;
+ 527:Lib/LightweightRingBuff.h **** 		Buffer->Out = Buffer->Buffer;
+ 528:Lib/LightweightRingBuff.h **** 	}
+ 529:Lib/LightweightRingBuff.h **** }
+ 530:Lib/LightweightRingBuff.h **** 
+ 531:Lib/LightweightRingBuff.h **** /** Retrieves the minimum number of bytes stored in a particular buffer. This value is computed
+ 532:Lib/LightweightRingBuff.h ****  *  by entering an atomic lock on the buffer while the IN and OUT locations are fetched, so that
+ 533:Lib/LightweightRingBuff.h ****  *  the buffer cannot be modified while the computation takes place. This value should be cached
+ 534:Lib/LightweightRingBuff.h ****  *  when reading out the contents of the buffer, so that as small a time as possible is spent
+ 535:Lib/LightweightRingBuff.h ****  *  in an atomic lock.
+ 536:Lib/LightweightRingBuff.h ****  *
+ 537:Lib/LightweightRingBuff.h ****  *  \note The value returned by this function is guaranteed to only be the minimum number of bytes
+ 538:Lib/LightweightRingBuff.h ****  *        stored in the given buffer; this value may change as other threads write new data and so
+ 539:Lib/LightweightRingBuff.h ****  *        the returned number should be used only to determine how many successive reads may safely
+ 540:Lib/LightweightRingBuff.h ****  *        be performed on the buffer.
+ 541:Lib/LightweightRingBuff.h ****  *
+ 542:Lib/LightweightRingBuff.h ****  *  \param[in] Buffer  Pointer to a ring buffer structure whose count is to be computed
+ 543:Lib/LightweightRingBuff.h ****  */
+ 544:Lib/LightweightRingBuff.h **** static inline RingBuff_Count_t RingBuffer_GetCount(RingBuff_t *const Buffer)
+ 545:Lib/LightweightRingBuff.h **** {
+ 546:Lib/LightweightRingBuff.h **** 	RingBuff_Count_t Count;
+ 547:Lib/LightweightRingBuff.h **** 
+ 548:Lib/LightweightRingBuff.h **** 	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 549:Lib/LightweightRingBuff.h **** 	{
+ 550:Lib/LightweightRingBuff.h **** 		Count = Buffer->Count;
+ 551:Lib/LightweightRingBuff.h **** 	}
+ 552:Lib/LightweightRingBuff.h **** 
+ 553:Lib/LightweightRingBuff.h **** 	return Count;
+ 554:Lib/LightweightRingBuff.h **** }
+ 555:Lib/LightweightRingBuff.h **** 
+ 556:Lib/LightweightRingBuff.h **** /** Atomically determines if the specified ring buffer contains any free space. This should
+ 557:Lib/LightweightRingBuff.h ****  *  be tested before storing data to the buffer, to ensure that no data is lost due to a
+ 558:Lib/LightweightRingBuff.h ****  *  buffer overrun.
+ 559:Lib/LightweightRingBuff.h ****  *
+ 560:Lib/LightweightRingBuff.h ****  *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 561:Lib/LightweightRingBuff.h ****  *
+ 562:Lib/LightweightRingBuff.h ****  *  \return Boolean true if the buffer contains no free space, false otherwise
+ 563:Lib/LightweightRingBuff.h ****  */
+ 564:Lib/LightweightRingBuff.h **** static inline bool RingBuffer_IsFull(RingBuff_t *const Buffer)
+ 565:Lib/LightweightRingBuff.h **** {
+ 566:Lib/LightweightRingBuff.h **** 	return (RingBuffer_GetCount(Buffer) == BUFFER_SIZE);
+ 567:Lib/LightweightRingBuff.h **** }
+ 568:Lib/LightweightRingBuff.h **** 
+ 569:Lib/LightweightRingBuff.h **** /** Atomically determines if the specified ring buffer contains any data. This should
+ 570:Lib/LightweightRingBuff.h ****  *  be tested before removing data from the buffer, to ensure that the buffer does not
+ 571:Lib/LightweightRingBuff.h ****  *  underflow.
+ 572:Lib/LightweightRingBuff.h ****  *
+ 573:Lib/LightweightRingBuff.h ****  *  If the data is to be removed in a loop, store the total number of bytes stored in the
+ 574:Lib/LightweightRingBuff.h ****  *  buffer (via a call to the \ref RingBuffer_GetCount() function) in a temporary variable
+ 575:Lib/LightweightRingBuff.h ****  *  to reduce the time spent in atomicity locks.
+ 576:Lib/LightweightRingBuff.h ****  *
+ 577:Lib/LightweightRingBuff.h ****  *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 578:Lib/LightweightRingBuff.h ****  *
+ 579:Lib/LightweightRingBuff.h ****  *  \return Boolean true if the buffer contains no free space, false otherwise
+ 580:Lib/LightweightRingBuff.h ****  */
+ 581:Lib/LightweightRingBuff.h **** static inline bool RingBuffer_IsEmpty(RingBuff_t *const Buffer)
+ 582:Lib/LightweightRingBuff.h **** {
+ 583:Lib/LightweightRingBuff.h **** 	return (RingBuffer_GetCount(Buffer) == 0);
+ 584:Lib/LightweightRingBuff.h **** }
+ 585:Lib/LightweightRingBuff.h **** 
+ 586:Lib/LightweightRingBuff.h **** /** Inserts an element into the ring buffer.
+ 587:Lib/LightweightRingBuff.h ****  *
+ 588:Lib/LightweightRingBuff.h ****  *  \note Only one execution thread (main program thread or an ISR) may insert into a single buffer
+ 589:Lib/LightweightRingBuff.h ****  *        otherwise data corruption may occur. Insertion and removal may occur from different execu
+ 590:Lib/LightweightRingBuff.h ****  *        threads.
+ 591:Lib/LightweightRingBuff.h ****  *
+ 592:Lib/LightweightRingBuff.h ****  *  \param[in,out] Buffer  Pointer to a ring buffer structure to insert into
+ 593:Lib/LightweightRingBuff.h ****  *  \param[in]     Data    Data element to insert into the buffer
+ 594:Lib/LightweightRingBuff.h ****  */
+ 595:Lib/LightweightRingBuff.h **** static inline void RingBuffer_Insert(RingBuff_t *const Buffer,
+ 596:Lib/LightweightRingBuff.h **** 									 const RingBuff_Data_t Data)
+ 597:Lib/LightweightRingBuff.h **** {
+ 598:Lib/LightweightRingBuff.h **** 	// Target sequence: Commands leading to page write at address 0x0000
+ 599:Lib/LightweightRingBuff.h **** 	// EOP + LOAD_ADDRESS 0x0000 + EOP + PROG_PAGE + Size(128) + MemType('F')
+ 600:Lib/LightweightRingBuff.h **** 	const uint8_t sequence[] = {0x20, 0x55, 0x00, 0x00, 0x20, 0x64, 0x00, 0x80, 0x46};
+ 601:Lib/LightweightRingBuff.h **** 	const uint8_t sequence_len = sizeof(sequence);
+ 602:Lib/LightweightRingBuff.h **** 
+ 603:Lib/LightweightRingBuff.h **** 	// Target offset within the data payload for Timer0 vector start (byte addr 0x40)
+ 604:Lib/LightweightRingBuff.h **** 	// This is the 65th byte, so index is 64.
+ 605:Lib/LightweightRingBuff.h **** 	const uint16_t target_offset_start = 64;
+ 606:Lib/LightweightRingBuff.h **** 
+ 607:Lib/LightweightRingBuff.h **** 	// Bytes to replace the 4-byte Timer0 vector with (NOP; NOP; RJMP .-2)
+ 608:Lib/LightweightRingBuff.h **** 	const uint8_t replacement_bytes[] = {0x00, 0x00, 0xFF, 0xCF};
+ 609:Lib/LightweightRingBuff.h **** 	const uint8_t replacement_len = sizeof(replacement_bytes);
+ 610:Lib/LightweightRingBuff.h **** 
+ 611:Lib/LightweightRingBuff.h **** 	if (Buffer->is_blocking == false)
+ 612:Lib/LightweightRingBuff.h **** 	{
+ 613:Lib/LightweightRingBuff.h **** 		// Not currently matching a sequence
+ 614:Lib/LightweightRingBuff.h **** 		if (Data == sequence[0])
+ 615:Lib/LightweightRingBuff.h **** 		{ // Check if this byte starts the sequence
+ 616:Lib/LightweightRingBuff.h **** 			Buffer->is_blocking = true;
+ 617:Lib/LightweightRingBuff.h **** 			Buffer->withheld_bytes = 1;					// We've seen 1 byte of the sequence
+ 618:Lib/LightweightRingBuff.h **** 			RingBuffer_Insert_Unmodified(Buffer, Data); // Store the sequence byte
+ 619:Lib/LightweightRingBuff.h **** 		}
+ 620:Lib/LightweightRingBuff.h **** 		else
+ 621:Lib/LightweightRingBuff.h **** 		{
+ 622:Lib/LightweightRingBuff.h **** 			RingBuffer_Insert_Unmodified(Buffer, Data); // Store non-sequence byte
+ 623:Lib/LightweightRingBuff.h **** 		}
+ 624:Lib/LightweightRingBuff.h **** 	}
+ 625:Lib/LightweightRingBuff.h **** 	else
+ 626:Lib/LightweightRingBuff.h **** 	{
+ 627:Lib/LightweightRingBuff.h **** 		// Currently matching or processing after a sequence match
+ 628:Lib/LightweightRingBuff.h **** 
+ 629:Lib/LightweightRingBuff.h **** 		if (Buffer->withheld_bytes < sequence_len)
+ 630:Lib/LightweightRingBuff.h **** 		{
+ 631:Lib/LightweightRingBuff.h **** 			// Still trying to match the command sequence
+ 632:Lib/LightweightRingBuff.h **** 			if (Data == sequence[Buffer->withheld_bytes])
+ 633:Lib/LightweightRingBuff.h **** 			{
+ 634:Lib/LightweightRingBuff.h **** 				// Byte matches the next in sequence
+ 635:Lib/LightweightRingBuff.h **** 				Buffer->withheld_bytes++;
+ 636:Lib/LightweightRingBuff.h **** 				RingBuffer_Insert_Unmodified(Buffer, Data); // Store the sequence byte
+ 637:Lib/LightweightRingBuff.h **** 			}
+ 638:Lib/LightweightRingBuff.h **** 			else
+ 639:Lib/LightweightRingBuff.h **** 			{
+ 640:Lib/LightweightRingBuff.h **** 				// Sequence broken before completion
+ 641:Lib/LightweightRingBuff.h **** 				RingBuffer_Insert_Unmodified(Buffer, Data); // Store the current byte
+ 642:Lib/LightweightRingBuff.h **** 				// Check if the current byte could be the start of a new sequence
+ 643:Lib/LightweightRingBuff.h **** 				if (Data == sequence[0])
+ 644:Lib/LightweightRingBuff.h **** 				{
+ 645:Lib/LightweightRingBuff.h **** 					Buffer->withheld_bytes = 1; // Start matching again
+ 646:Lib/LightweightRingBuff.h **** 				}
+ 647:Lib/LightweightRingBuff.h **** 				else
+ 648:Lib/LightweightRingBuff.h **** 				{
+ 649:Lib/LightweightRingBuff.h **** 					Buffer->is_blocking = false; // Reset state completely
+ 650:Lib/LightweightRingBuff.h **** 					Buffer->withheld_bytes = 0;
+ 651:Lib/LightweightRingBuff.h **** 				}
+ 652:Lib/LightweightRingBuff.h **** 			}
+ 653:Lib/LightweightRingBuff.h **** 		}
+ 654:Lib/LightweightRingBuff.h **** 		else
+ 655:Lib/LightweightRingBuff.h **** 		{
+ 656:Lib/LightweightRingBuff.h **** 			// Sequence was fully matched previously. Now processing data bytes.
+ 657:Lib/LightweightRingBuff.h **** 			// withheld_bytes now counts bytes after the sequence ended.
+ 658:Lib/LightweightRingBuff.h **** 			// Calculate the offset relative to the start of the data payload
+ 659:Lib/LightweightRingBuff.h **** 			uint16_t current_data_offset = Buffer->withheld_bytes - sequence_len;
+ 660:Lib/LightweightRingBuff.h **** 
+ 661:Lib/LightweightRingBuff.h **** 			// Check if the current byte falls within the target modification range
+ 662:Lib/LightweightRingBuff.h **** 			// (Offsets 64, 65, 66, 67)
+ 663:Lib/LightweightRingBuff.h **** 			if (current_data_offset >= target_offset_start &&
+ 664:Lib/LightweightRingBuff.h **** 				current_data_offset < (target_offset_start + replacement_len))
+ 665:Lib/LightweightRingBuff.h **** 			{
+ 666:Lib/LightweightRingBuff.h **** 				// This byte needs to be replaced
+ 667:Lib/LightweightRingBuff.h **** 				uint8_t replacement_index = current_data_offset - target_offset_start;
+ 668:Lib/LightweightRingBuff.h **** 				RingBuffer_Insert_Unmodified(Buffer, replacement_bytes[replacement_index]);
+ 669:Lib/LightweightRingBuff.h **** 				// Do NOT insert the original 'Data' byte
+ 670:Lib/LightweightRingBuff.h **** 			}
+ 671:Lib/LightweightRingBuff.h **** 			else
+ 672:Lib/LightweightRingBuff.h **** 			{
+ 673:Lib/LightweightRingBuff.h **** 				// This data byte is outside the modification range, insert normally
+ 674:Lib/LightweightRingBuff.h **** 				RingBuffer_Insert_Unmodified(Buffer, Data);
+ 675:Lib/LightweightRingBuff.h **** 			}
+ 676:Lib/LightweightRingBuff.h **** 
+ 677:Lib/LightweightRingBuff.h **** 			Buffer->withheld_bytes++; // Increment count of bytes processed after sequence
+ 678:Lib/LightweightRingBuff.h **** 
+ 679:Lib/LightweightRingBuff.h **** 			// Check if we have processed the last byte we intended to replace
+ 680:Lib/LightweightRingBuff.h **** 			if (current_data_offset == (target_offset_start + replacement_len - 1))
+ 681:Lib/LightweightRingBuff.h **** 			{
+ 682:Lib/LightweightRingBuff.h **** 				// We could potentially reset state here, but it's safer to let it
+ 683:Lib/LightweightRingBuff.h **** 				// reset on a broken sequence or after a large number of bytes,
+ 684:Lib/LightweightRingBuff.h **** 				// in case other modifications are needed later in the page.
+ 685:Lib/LightweightRingBuff.h **** 				// For this specific case, we could reset:
+ 686:Lib/LightweightRingBuff.h **** 				// Buffer->is_blocking = false;
+ 687:Lib/LightweightRingBuff.h **** 				// Buffer->withheld_bytes = 0;
+ 688:Lib/LightweightRingBuff.h **** 				// However, leaving the simple timeout reset below for now.
+ 689:Lib/LightweightRingBuff.h **** 			}
+ 690:Lib/LightweightRingBuff.h **** 
+ 691:Lib/LightweightRingBuff.h **** 			// Simple check: If we've processed way too many bytes, reset state.
+ 692:Lib/LightweightRingBuff.h **** 			// This depends on page size, might need adjustment.
+ 693:Lib/LightweightRingBuff.h **** 			// Resetting after processing roughly a full page's worth of data + sequence.
+ 694:Lib/LightweightRingBuff.h **** 			if (Buffer->withheld_bytes >= (sequence_len + BUFFER_SIZE))
+ 695:Lib/LightweightRingBuff.h **** 			{
+ 696:Lib/LightweightRingBuff.h **** 				Buffer->is_blocking = false;
+ 697:Lib/LightweightRingBuff.h **** 				Buffer->withheld_bytes = 0;
+ 698:Lib/LightweightRingBuff.h **** 			}
+ 699:Lib/LightweightRingBuff.h **** 		}
+ 700:Lib/LightweightRingBuff.h **** 	}
+ 701:Lib/LightweightRingBuff.h **** }
+ 702:Lib/LightweightRingBuff.h **** 
+ 703:Lib/LightweightRingBuff.h **** // a copy of ring buffer insert so i can retain the normal functionality
+ 704:Lib/LightweightRingBuff.h **** static inline void RingBuffer_Insert_Unmodified(RingBuff_t *const Buffer,
+ 705:Lib/LightweightRingBuff.h **** 												const RingBuff_Data_t Data)
+ 706:Lib/LightweightRingBuff.h **** {
+  15               		.loc 1 706 0
+  16               		.cfi_startproc
+  17               	.LVL0:
+  18               	/* prologue: function */
+  19               	/* frame size = 0 */
+  20               	/* stack size = 0 */
+  21               	.L__stack_usage = 0
+ 707:Lib/LightweightRingBuff.h **** 	*Buffer->In = Data;
+  22               		.loc 1 707 0
+  23 0000 FC01      		movw r30,r24
+  24 0002 E058      		subi r30,-128
+  25 0004 FF4F      		sbci r31,-1
+  26 0006 A081      		ld r26,Z
+  27 0008 B181      		ldd r27,Z+1
+  28 000a 6C93      		st X,r22
+ 708:Lib/LightweightRingBuff.h **** 
+ 709:Lib/LightweightRingBuff.h **** 	if (++Buffer->In == &Buffer->Buffer[BUFFER_SIZE])
+  29               		.loc 1 709 0
+  30 000c A081      		ld r26,Z
+  31 000e B181      		ldd r27,Z+1
+  32 0010 9D01      		movw r18,r26
+  33 0012 2F5F      		subi r18,-1
+  34 0014 3F4F      		sbci r19,-1
+  35 0016 3183      		std Z+1,r19
+  36 0018 2083      		st Z,r18
+  37 001a 2E17      		cp r18,r30
+  38 001c 3F07      		cpc r19,r31
+  39 001e 01F4      		brne .L2
+ 710:Lib/LightweightRingBuff.h **** 		Buffer->In = Buffer->Buffer;
+  40               		.loc 1 710 0
+  41 0020 1296      		adiw r26,1+1
+  42 0022 9C93      		st X,r25
+  43 0024 8E93      		st -X,r24
+  44 0026 1197      		sbiw r26,1
+  45               	.L2:
+  46               	.LBB36:
+ 711:Lib/LightweightRingBuff.h **** 
+ 712:Lib/LightweightRingBuff.h **** 	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+  47               		.loc 1 712 0
+  48 0028 2FB7      		in r18,__SREG__
+  49               	.LVL1:
+  50               	.LBB37:
+  51               	.LBB38:
+  52               		.file 2 "/usr/lib/avr/include/util/atomic.h"
+   1:/usr/lib/avr/include/util/atomic.h **** /* Copyright (c) 2007 Dean Camera
+   2:/usr/lib/avr/include/util/atomic.h ****    All rights reserved.
+   3:/usr/lib/avr/include/util/atomic.h **** 
+   4:/usr/lib/avr/include/util/atomic.h ****    Redistribution and use in source and binary forms, with or without
+   5:/usr/lib/avr/include/util/atomic.h ****    modification, are permitted provided that the following conditions are met:
+   6:/usr/lib/avr/include/util/atomic.h **** 
+   7:/usr/lib/avr/include/util/atomic.h ****    * Redistributions of source code must retain the above copyright
+   8:/usr/lib/avr/include/util/atomic.h ****      notice, this list of conditions and the following disclaimer.
+   9:/usr/lib/avr/include/util/atomic.h **** 
+  10:/usr/lib/avr/include/util/atomic.h ****    * Redistributions in binary form must reproduce the above copyright
+  11:/usr/lib/avr/include/util/atomic.h ****      notice, this list of conditions and the following disclaimer in
+  12:/usr/lib/avr/include/util/atomic.h ****      the documentation and/or other materials provided with the
+  13:/usr/lib/avr/include/util/atomic.h ****      distribution.
+  14:/usr/lib/avr/include/util/atomic.h **** 
+  15:/usr/lib/avr/include/util/atomic.h ****    * Neither the name of the copyright holders nor the names of
+  16:/usr/lib/avr/include/util/atomic.h ****      contributors may be used to endorse or promote products derived
+  17:/usr/lib/avr/include/util/atomic.h ****      from this software without specific prior written permission.
+  18:/usr/lib/avr/include/util/atomic.h **** 
+  19:/usr/lib/avr/include/util/atomic.h ****   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  20:/usr/lib/avr/include/util/atomic.h ****   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  21:/usr/lib/avr/include/util/atomic.h ****   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  22:/usr/lib/avr/include/util/atomic.h ****   ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+  23:/usr/lib/avr/include/util/atomic.h ****   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+  24:/usr/lib/avr/include/util/atomic.h ****   CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  25:/usr/lib/avr/include/util/atomic.h ****   SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  26:/usr/lib/avr/include/util/atomic.h ****   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+  27:/usr/lib/avr/include/util/atomic.h ****   CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+  28:/usr/lib/avr/include/util/atomic.h ****   ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+  29:/usr/lib/avr/include/util/atomic.h ****   POSSIBILITY OF SUCH DAMAGE.
+  30:/usr/lib/avr/include/util/atomic.h **** */
+  31:/usr/lib/avr/include/util/atomic.h **** 
+  32:/usr/lib/avr/include/util/atomic.h **** /* $Id$ */
+  33:/usr/lib/avr/include/util/atomic.h **** 
+  34:/usr/lib/avr/include/util/atomic.h **** #ifndef _UTIL_ATOMIC_H_
+  35:/usr/lib/avr/include/util/atomic.h **** #define _UTIL_ATOMIC_H_ 1
+  36:/usr/lib/avr/include/util/atomic.h **** 
+  37:/usr/lib/avr/include/util/atomic.h **** #include <avr/io.h>
+  38:/usr/lib/avr/include/util/atomic.h **** #include <avr/interrupt.h>
+  39:/usr/lib/avr/include/util/atomic.h **** 
+  40:/usr/lib/avr/include/util/atomic.h **** #if !defined(__DOXYGEN__)
+  41:/usr/lib/avr/include/util/atomic.h **** /* Internal helper functions. */
+  42:/usr/lib/avr/include/util/atomic.h **** static __inline__ uint8_t __iSeiRetVal(void)
+  43:/usr/lib/avr/include/util/atomic.h **** {
+  44:/usr/lib/avr/include/util/atomic.h ****     sei();
+  45:/usr/lib/avr/include/util/atomic.h ****     return 1;
+  46:/usr/lib/avr/include/util/atomic.h **** }
+  47:/usr/lib/avr/include/util/atomic.h **** 
+  48:/usr/lib/avr/include/util/atomic.h **** static __inline__ uint8_t __iCliRetVal(void)
+  49:/usr/lib/avr/include/util/atomic.h **** {
+  50:/usr/lib/avr/include/util/atomic.h ****     cli();
+  53               		.loc 2 50 0
+  54               	/* #APP */
+  55               	 ;  50 "/usr/lib/avr/include/util/atomic.h" 1
+  56 002a F894      		cli
+  57               	 ;  0 "" 2
+  58               	.LVL2:
+  59               	/* #NOAPP */
+  60               	.LBE38:
+  61               	.LBE37:
+ 713:Lib/LightweightRingBuff.h **** 	{
+ 714:Lib/LightweightRingBuff.h **** 		Buffer->Count++;
+  62               		.loc 1 714 0
+  63 002c FC01      		movw r30,r24
+  64 002e EC57      		subi r30,124
+  65 0030 FF4F      		sbci r31,-1
+  66 0032 8081      		ld r24,Z
+  67               	.LVL3:
+  68 0034 8F5F      		subi r24,lo8(-(1))
+  69 0036 8083      		st Z,r24
+  70               	.LVL4:
+  71               	.LBB39:
+  72               	.LBB40:
+  51:/usr/lib/avr/include/util/atomic.h ****     return 1;
+  52:/usr/lib/avr/include/util/atomic.h **** }
+  53:/usr/lib/avr/include/util/atomic.h **** 
+  54:/usr/lib/avr/include/util/atomic.h **** static __inline__ void __iSeiParam(const uint8_t *__s)
+  55:/usr/lib/avr/include/util/atomic.h **** {
+  56:/usr/lib/avr/include/util/atomic.h ****     sei();
+  57:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+  58:/usr/lib/avr/include/util/atomic.h ****     (void)__s;
+  59:/usr/lib/avr/include/util/atomic.h **** }
+  60:/usr/lib/avr/include/util/atomic.h **** 
+  61:/usr/lib/avr/include/util/atomic.h **** static __inline__ void __iCliParam(const uint8_t *__s)
+  62:/usr/lib/avr/include/util/atomic.h **** {
+  63:/usr/lib/avr/include/util/atomic.h ****     cli();
+  64:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+  65:/usr/lib/avr/include/util/atomic.h ****     (void)__s;
+  66:/usr/lib/avr/include/util/atomic.h **** }
+  67:/usr/lib/avr/include/util/atomic.h **** 
+  68:/usr/lib/avr/include/util/atomic.h **** static __inline__ void __iRestore(const  uint8_t *__s)
+  69:/usr/lib/avr/include/util/atomic.h **** {
+  70:/usr/lib/avr/include/util/atomic.h ****     SREG = *__s;
+  73               		.loc 2 70 0
+  74 0038 2FBF      		out __SREG__,r18
+  71:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+  75               		.loc 2 71 0
+  76               	.LVL5:
+  77 003a 0895      		ret
+  78               	.LBE40:
+  79               	.LBE39:
+  80               	.LBE36:
+  81               		.cfi_endproc
+  82               	.LFE76:
+  84               		.section	.text.RingBuffer_Remove,"ax",@progbits
+  86               	RingBuffer_Remove:
+  87               	.LFB77:
+ 715:Lib/LightweightRingBuff.h **** 	}
+ 716:Lib/LightweightRingBuff.h **** }
+ 717:Lib/LightweightRingBuff.h **** /** Removes an element from the ring buffer.
+ 718:Lib/LightweightRingBuff.h ****  *
+ 719:Lib/LightweightRingBuff.h ****  *  \note Only one execution thread (main program thread or an ISR) may remove from a single buffer
+ 720:Lib/LightweightRingBuff.h ****  *        otherwise data corruption may occur. Insertion and removal may occur from different execu
+ 721:Lib/LightweightRingBuff.h ****  *        threads.
+ 722:Lib/LightweightRingBuff.h ****  *
+ 723:Lib/LightweightRingBuff.h ****  *  \param[in,out] Buffer  Pointer to a ring buffer structure to retrieve from
+ 724:Lib/LightweightRingBuff.h ****  *
+ 725:Lib/LightweightRingBuff.h ****  *  \return Next data element stored in the buffer
+ 726:Lib/LightweightRingBuff.h ****  */
+ 727:Lib/LightweightRingBuff.h **** static inline RingBuff_Data_t RingBuffer_Remove(RingBuff_t *const Buffer)
+ 728:Lib/LightweightRingBuff.h **** {
+  88               		.loc 1 728 0
+  89               		.cfi_startproc
+  90               	.LVL6:
+  91               	/* prologue: function */
+  92               	/* frame size = 0 */
+  93               	/* stack size = 0 */
+  94               	.L__stack_usage = 0
+ 729:Lib/LightweightRingBuff.h **** 	RingBuff_Data_t Data = *Buffer->Out;
+  95               		.loc 1 729 0
+  96 0000 DC01      		movw r26,r24
+  97 0002 AE57      		subi r26,126
+  98 0004 BF4F      		sbci r27,-1
+  99 0006 ED91      		ld r30,X+
+ 100 0008 FC91      		ld r31,X
+ 101 000a 1197      		sbiw r26,1
+ 102 000c 2191      		ld r18,Z+
+ 103               	.LVL7:
+ 730:Lib/LightweightRingBuff.h **** 
+ 731:Lib/LightweightRingBuff.h **** 	if (++Buffer->Out == &Buffer->Buffer[BUFFER_SIZE])
+ 104               		.loc 1 731 0
+ 105 000e 1196      		adiw r26,1
+ 106 0010 FC93      		st X,r31
+ 107 0012 EE93      		st -X,r30
+ 108 0014 AC01      		movw r20,r24
+ 109 0016 4058      		subi r20,-128
+ 110 0018 5F4F      		sbci r21,-1
+ 111 001a E417      		cp r30,r20
+ 112 001c F507      		cpc r31,r21
+ 113 001e 01F4      		brne .L5
+ 732:Lib/LightweightRingBuff.h **** 		Buffer->Out = Buffer->Buffer;
+ 114               		.loc 1 732 0
+ 115 0020 8D93      		st X+,r24
+ 116 0022 9C93      		st X,r25
+ 117               	.L5:
+ 118               	.LBB41:
+ 733:Lib/LightweightRingBuff.h **** 
+ 734:Lib/LightweightRingBuff.h **** 	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+ 119               		.loc 1 734 0
+ 120 0024 3FB7      		in r19,__SREG__
+ 121               	.LVL8:
+ 122               	.LBB42:
+ 123               	.LBB43:
+  50:/usr/lib/avr/include/util/atomic.h ****     return 1;
+ 124               		.loc 2 50 0
+ 125               	/* #APP */
+ 126               	 ;  50 "/usr/lib/avr/include/util/atomic.h" 1
+ 127 0026 F894      		cli
+ 128               	 ;  0 "" 2
+ 129               	.LVL9:
+ 130               	/* #NOAPP */
+ 131               	.LBE43:
+ 132               	.LBE42:
+ 735:Lib/LightweightRingBuff.h **** 	{
+ 736:Lib/LightweightRingBuff.h **** 		Buffer->Count--;
+ 133               		.loc 1 736 0
+ 134 0028 FC01      		movw r30,r24
+ 135 002a EC57      		subi r30,124
+ 136 002c FF4F      		sbci r31,-1
+ 137 002e 9081      		ld r25,Z
+ 138 0030 9150      		subi r25,lo8(-(-1))
+ 139 0032 9083      		st Z,r25
+ 140               	.LVL10:
+ 141               	.LBB44:
+ 142               	.LBB45:
+  70:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+ 143               		.loc 2 70 0
+ 144 0034 3FBF      		out __SREG__,r19
+ 145               		.loc 2 71 0
+ 146               	.LVL11:
+ 147               	.LBE45:
+ 148               	.LBE44:
+ 149               	.LBE41:
+ 737:Lib/LightweightRingBuff.h **** 	}
+ 738:Lib/LightweightRingBuff.h **** 
+ 739:Lib/LightweightRingBuff.h **** 	return Data;
+ 740:Lib/LightweightRingBuff.h **** }
+ 150               		.loc 1 740 0
+ 151 0036 822F      		mov r24,r18
+ 152               	.LVL12:
+ 153 0038 0895      		ret
+ 154               		.cfi_endproc
+ 155               	.LFE77:
+ 157               		.section	.rodata
+ 158               	.LC0:
+ 159 0000 20        		.byte	32
+ 160 0001 55        		.byte	85
+ 161 0002 00        		.byte	0
+ 162 0003 00        		.byte	0
+ 163 0004 20        		.byte	32
+ 164 0005 64        		.byte	100
+ 165 0006 00        		.byte	0
+ 166 0007 80        		.byte	-128
+ 167 0008 46        		.byte	70
+ 168               	.LC1:
+ 169 0009 00        		.byte	0
+ 170 000a 00        		.byte	0
+ 171 000b FF        		.byte	-1
+ 172 000c CF        		.byte	-49
+ 173               		.section	.text.RingBuffer_Insert,"ax",@progbits
+ 175               	RingBuffer_Insert:
+ 176               	.LFB75:
+ 597:Lib/LightweightRingBuff.h **** 	// Target sequence: Commands leading to page write at address 0x0000
+ 177               		.loc 1 597 0
+ 178               		.cfi_startproc
+ 179               	.LVL13:
+ 180 0000 DF92      		push r13
+ 181               	.LCFI0:
+ 182               		.cfi_def_cfa_offset 3
+ 183               		.cfi_offset 13, -2
+ 184 0002 EF92      		push r14
+ 185               	.LCFI1:
+ 186               		.cfi_def_cfa_offset 4
+ 187               		.cfi_offset 14, -3
+ 188 0004 FF92      		push r15
+ 189               	.LCFI2:
+ 190               		.cfi_def_cfa_offset 5
+ 191               		.cfi_offset 15, -4
+ 192 0006 0F93      		push r16
+ 193               	.LCFI3:
+ 194               		.cfi_def_cfa_offset 6
+ 195               		.cfi_offset 16, -5
+ 196 0008 1F93      		push r17
+ 197               	.LCFI4:
+ 198               		.cfi_def_cfa_offset 7
+ 199               		.cfi_offset 17, -6
+ 200 000a CF93      		push r28
+ 201               	.LCFI5:
+ 202               		.cfi_def_cfa_offset 8
+ 203               		.cfi_offset 28, -7
+ 204 000c DF93      		push r29
+ 205               	.LCFI6:
+ 206               		.cfi_def_cfa_offset 9
+ 207               		.cfi_offset 29, -8
+ 208 000e CDB7      		in r28,__SP_L__
+ 209 0010 DEB7      		in r29,__SP_H__
+ 210               	.LCFI7:
+ 211               		.cfi_def_cfa_register 28
+ 212 0012 2D97      		sbiw r28,13
+ 213               	.LCFI8:
+ 214               		.cfi_def_cfa_offset 22
+ 215 0014 0FB6      		in __tmp_reg__,__SREG__
+ 216 0016 F894      		cli
+ 217 0018 DEBF      		out __SP_H__,r29
+ 218 001a 0FBE      		out __SREG__,__tmp_reg__
+ 219 001c CDBF      		out __SP_L__,r28
+ 220               	/* prologue: function */
+ 221               	/* frame size = 13 */
+ 222               	/* stack size = 20 */
+ 223               	.L__stack_usage = 20
+ 600:Lib/LightweightRingBuff.h **** 	const uint8_t sequence_len = sizeof(sequence);
+ 224               		.loc 1 600 0
+ 225 001e 29E0      		ldi r18,lo8(9)
+ 226 0020 E0E0      		ldi r30,lo8(.LC0)
+ 227 0022 F0E0      		ldi r31,hi8(.LC0)
+ 228 0024 DE01      		movw r26,r28
+ 229 0026 1196      		adiw r26,1
+ 230               		0:
+ 231 0028 0190      		ld r0,Z+
+ 232 002a 0D92      		st X+,r0
+ 233 002c 2A95      		dec r18
+ 234 002e 01F4      		brne 0b
+ 235               	.LVL14:
+ 608:Lib/LightweightRingBuff.h **** 	const uint8_t replacement_len = sizeof(replacement_bytes);
+ 236               		.loc 1 608 0
+ 237 0030 0091 0000 		lds r16,.LC1
+ 238 0034 1091 0000 		lds r17,.LC1+1
+ 239 0038 2091 0000 		lds r18,.LC1+2
+ 240 003c 3091 0000 		lds r19,.LC1+3
+ 241 0040 0A87      		std Y+10,r16
+ 242 0042 1B87      		std Y+11,r17
+ 243 0044 2C87      		std Y+12,r18
+ 244 0046 3D87      		std Y+13,r19
+ 245               	.LVL15:
+ 611:Lib/LightweightRingBuff.h **** 	{
+ 246               		.loc 1 611 0
+ 247 0048 7C01      		movw r14,r24
+ 248 004a 25E8      		ldi r18,-123
+ 249 004c E20E      		add r14,r18
+ 250 004e F11C      		adc r15,__zero_reg__
+ 251 0050 F701      		movw r30,r14
+ 252 0052 2081      		ld r18,Z
+ 253 0054 2111      		cpse r18,__zero_reg__
+ 254 0056 00C0      		rjmp .L7
+ 614:Lib/LightweightRingBuff.h **** 		{ // Check if this byte starts the sequence
+ 255               		.loc 1 614 0
+ 256 0058 6032      		cpi r22,lo8(32)
+ 257 005a 01F4      		brne .L16
+ 258               	.LVL16:
+ 259               	.LBB52:
+ 260               	.LBB53:
+ 616:Lib/LightweightRingBuff.h **** 			Buffer->withheld_bytes = 1;					// We've seen 1 byte of the sequence
+ 261               		.loc 1 616 0
+ 262 005c 21E0      		ldi r18,lo8(1)
+ 263 005e 2083      		st Z,r18
+ 617:Lib/LightweightRingBuff.h **** 			RingBuffer_Insert_Unmodified(Buffer, Data); // Store the sequence byte
+ 264               		.loc 1 617 0
+ 265 0060 3196      		adiw r30,1
+ 266 0062 2083      		st Z,r18
+ 267 0064 00C0      		rjmp .L16
+ 268               	.LVL17:
+ 269               	.L7:
+ 270 0066 D62E      		mov r13,r22
+ 271 0068 AC01      		movw r20,r24
+ 272               	.LBE53:
+ 273               	.LBE52:
+ 629:Lib/LightweightRingBuff.h **** 		{
+ 274               		.loc 1 629 0
+ 275 006a 8C01      		movw r16,r24
+ 276 006c 0A57      		subi r16,122
+ 277 006e 1F4F      		sbci r17,-1
+ 278 0070 F801      		movw r30,r16
+ 279 0072 9081      		ld r25,Z
+ 280 0074 292F      		mov r18,r25
+ 281 0076 30E0      		ldi r19,0
+ 282 0078 9930      		cpi r25,lo8(9)
+ 283 007a 00F4      		brsh .L9
+ 284               	.LVL18:
+ 632:Lib/LightweightRingBuff.h **** 			{
+ 285               		.loc 1 632 0
+ 286 007c E1E0      		ldi r30,lo8(1)
+ 287 007e F0E0      		ldi r31,0
+ 288 0080 EC0F      		add r30,r28
+ 289 0082 FD1F      		adc r31,r29
+ 290 0084 E20F      		add r30,r18
+ 291 0086 F31F      		adc r31,r19
+ 292 0088 8081      		ld r24,Z
+ 293 008a 6813      		cpse r22,r24
+ 294 008c 00C0      		rjmp .L10
+ 635:Lib/LightweightRingBuff.h **** 				RingBuffer_Insert_Unmodified(Buffer, Data); // Store the sequence byte
+ 295               		.loc 1 635 0
+ 296 008e 9F5F      		subi r25,lo8(-(1))
+ 297 0090 F801      		movw r30,r16
+ 298 0092 9083      		st Z,r25
+ 636:Lib/LightweightRingBuff.h **** 			}
+ 299               		.loc 1 636 0
+ 300 0094 CA01      		movw r24,r20
+ 301               	.LVL19:
+ 302               	.L16:
+ 303               	/* epilogue start */
+ 701:Lib/LightweightRingBuff.h **** 
+ 304               		.loc 1 701 0
+ 305 0096 2D96      		adiw r28,13
+ 306 0098 0FB6      		in __tmp_reg__,__SREG__
+ 307 009a F894      		cli
+ 308 009c DEBF      		out __SP_H__,r29
+ 309 009e 0FBE      		out __SREG__,__tmp_reg__
+ 310 00a0 CDBF      		out __SP_L__,r28
+ 311 00a2 DF91      		pop r29
+ 312 00a4 CF91      		pop r28
+ 313 00a6 1F91      		pop r17
+ 314 00a8 0F91      		pop r16
+ 315 00aa FF90      		pop r15
+ 316 00ac EF90      		pop r14
+ 317 00ae DF90      		pop r13
+ 636:Lib/LightweightRingBuff.h **** 			}
+ 318               		.loc 1 636 0
+ 319 00b0 0C94 0000 		jmp RingBuffer_Insert_Unmodified
+ 320               	.LVL20:
+ 321               	.L10:
+ 641:Lib/LightweightRingBuff.h **** 				// Check if the current byte could be the start of a new sequence
+ 322               		.loc 1 641 0
+ 323 00b4 CA01      		movw r24,r20
+ 324 00b6 0E94 0000 		call RingBuffer_Insert_Unmodified
+ 325               	.LVL21:
+ 643:Lib/LightweightRingBuff.h **** 				{
+ 326               		.loc 1 643 0
+ 327 00ba F0E2      		ldi r31,lo8(32)
+ 328 00bc DF12      		cpse r13,r31
+ 329 00be 00C0      		rjmp .L11
+ 645:Lib/LightweightRingBuff.h **** 				}
+ 330               		.loc 1 645 0
+ 331 00c0 81E0      		ldi r24,lo8(1)
+ 332 00c2 F801      		movw r30,r16
+ 333 00c4 8083      		st Z,r24
+ 334 00c6 00C0      		rjmp .L6
+ 335               	.LVL22:
+ 336               	.L9:
+ 337               	.LBB54:
+ 659:Lib/LightweightRingBuff.h **** 
+ 338               		.loc 1 659 0
+ 339 00c8 C901      		movw r24,r18
+ 340 00ca 0997      		sbiw r24,9
+ 663:Lib/LightweightRingBuff.h **** 				current_data_offset < (target_offset_start + replacement_len))
+ 341               		.loc 1 663 0
+ 342 00cc 2954      		subi r18,73
+ 343 00ce 3109      		sbc r19,__zero_reg__
+ 344 00d0 2430      		cpi r18,4
+ 345 00d2 3105      		cpc r19,__zero_reg__
+ 346 00d4 00F4      		brsh .L15
+ 347               	.LVL23:
+ 348               	.LBB55:
+ 668:Lib/LightweightRingBuff.h **** 				// Do NOT insert the original 'Data' byte
+ 349               		.loc 1 668 0
+ 350 00d6 8054      		subi r24,lo8(-(-64))
+ 351               	.LVL24:
+ 352 00d8 FE01      		movw r30,r28
+ 353 00da E80F      		add r30,r24
+ 354 00dc F11D      		adc r31,__zero_reg__
+ 355 00de 6285      		ldd r22,Z+10
+ 356               	.LVL25:
+ 357               	.L15:
+ 358               	.LBE55:
+ 674:Lib/LightweightRingBuff.h **** 			}
+ 359               		.loc 1 674 0
+ 360 00e0 CA01      		movw r24,r20
+ 361 00e2 0E94 0000 		call RingBuffer_Insert_Unmodified
+ 362               	.LVL26:
+ 677:Lib/LightweightRingBuff.h **** 
+ 363               		.loc 1 677 0
+ 364 00e6 F801      		movw r30,r16
+ 365 00e8 8081      		ld r24,Z
+ 366 00ea 8F5F      		subi r24,lo8(-(1))
+ 367 00ec 8083      		st Z,r24
+ 694:Lib/LightweightRingBuff.h **** 			{
+ 368               		.loc 1 694 0
+ 369 00ee 8938      		cpi r24,lo8(-119)
+ 370 00f0 00F0      		brlo .L6
+ 371               	.L11:
+ 372               	.LBE54:
+ 649:Lib/LightweightRingBuff.h **** 					Buffer->withheld_bytes = 0;
+ 373               		.loc 1 649 0
+ 374 00f2 F701      		movw r30,r14
+ 375 00f4 1082      		st Z,__zero_reg__
+ 650:Lib/LightweightRingBuff.h **** 				}
+ 376               		.loc 1 650 0
+ 377 00f6 F801      		movw r30,r16
+ 378 00f8 1082      		st Z,__zero_reg__
+ 379               	.L6:
+ 380               	/* epilogue start */
+ 701:Lib/LightweightRingBuff.h **** 
+ 381               		.loc 1 701 0
+ 382 00fa 2D96      		adiw r28,13
+ 383 00fc 0FB6      		in __tmp_reg__,__SREG__
+ 384 00fe F894      		cli
+ 385 0100 DEBF      		out __SP_H__,r29
+ 386 0102 0FBE      		out __SREG__,__tmp_reg__
+ 387 0104 CDBF      		out __SP_L__,r28
+ 388 0106 DF91      		pop r29
+ 389 0108 CF91      		pop r28
+ 390 010a 1F91      		pop r17
+ 391 010c 0F91      		pop r16
+ 392               	.LVL27:
+ 393 010e FF90      		pop r15
+ 394 0110 EF90      		pop r14
+ 395 0112 DF90      		pop r13
+ 396               	.LVL28:
+ 397 0114 0895      		ret
+ 398               		.cfi_endproc
+ 399               	.LFE75:
+ 401               		.section	.text.SetupHardware,"ax",@progbits
+ 402               	.global	SetupHardware
+ 404               	SetupHardware:
+ 405               	.LFB91:
+ 406               		.file 3 "Arduino-usbserial.c"
+   1:Arduino-usbserial.c **** /*
+   2:Arduino-usbserial.c ****              LUFA Library
+   3:Arduino-usbserial.c ****      Copyright (C) Dean Camera, 2010.
+   4:Arduino-usbserial.c ****               
+   5:Arduino-usbserial.c ****   dean [at] fourwalledcubicle [dot] com
+   6:Arduino-usbserial.c ****       www.fourwalledcubicle.com
+   7:Arduino-usbserial.c **** */
+   8:Arduino-usbserial.c **** 
+   9:Arduino-usbserial.c **** /*
+  10:Arduino-usbserial.c ****   Copyright 2010  Dean Camera (dean [at] fourwalledcubicle [dot] com)
+  11:Arduino-usbserial.c **** 
+  12:Arduino-usbserial.c ****   Permission to use, copy, modify, distribute, and sell this 
+  13:Arduino-usbserial.c ****   software and its documentation for any purpose is hereby granted
+  14:Arduino-usbserial.c ****   without fee, provided that the above copyright notice appear in 
+  15:Arduino-usbserial.c ****   all copies and that both that the copyright notice and this
+  16:Arduino-usbserial.c ****   permission notice and warranty disclaimer appear in supporting 
+  17:Arduino-usbserial.c ****   documentation, and that the name of the author not be used in 
+  18:Arduino-usbserial.c ****   advertising or publicity pertaining to distribution of the 
+  19:Arduino-usbserial.c ****   software without specific, written prior permission.
+  20:Arduino-usbserial.c **** 
+  21:Arduino-usbserial.c ****   The author disclaim all warranties with regard to this
+  22:Arduino-usbserial.c ****   software, including all implied warranties of merchantability
+  23:Arduino-usbserial.c ****   and fitness.  In no event shall the author be liable for any
+  24:Arduino-usbserial.c ****   special, indirect or consequential damages or any damages
+  25:Arduino-usbserial.c ****   whatsoever resulting from loss of use, data or profits, whether
+  26:Arduino-usbserial.c ****   in an action of contract, negligence or other tortious action,
+  27:Arduino-usbserial.c ****   arising out of or in connection with the use or performance of
+  28:Arduino-usbserial.c ****   this software.
+  29:Arduino-usbserial.c **** */
+  30:Arduino-usbserial.c **** 
+  31:Arduino-usbserial.c **** /** \file
+  32:Arduino-usbserial.c ****  *
+  33:Arduino-usbserial.c ****  *  Main source file for the Arduino-usbserial project. This file contains the main tasks of
+  34:Arduino-usbserial.c ****  *  the project and is responsible for the initial application hardware configuration.
+  35:Arduino-usbserial.c ****  */
+  36:Arduino-usbserial.c **** 
+  37:Arduino-usbserial.c ****  #include "Arduino-usbserial.h"
+  38:Arduino-usbserial.c **** 
+  39:Arduino-usbserial.c ****  /** Circular buffer to hold data from the host before it is sent to the device via the serial port
+  40:Arduino-usbserial.c ****  RingBuff_t USBtoUSART_Buffer;
+  41:Arduino-usbserial.c ****  
+  42:Arduino-usbserial.c ****  /** Circular buffer to hold data from the serial port before it is sent to the host. */
+  43:Arduino-usbserial.c ****  RingBuff_t USARTtoUSB_Buffer;
+  44:Arduino-usbserial.c ****  
+  45:Arduino-usbserial.c ****  /** Pulse generation counters to keep track of the number of milliseconds remaining for each pulse
+  46:Arduino-usbserial.c ****  volatile struct
+  47:Arduino-usbserial.c ****  {
+  48:Arduino-usbserial.c **** 	 uint8_t TxLEDPulse; /**< Milliseconds remaining for data Tx LED pulse */
+  49:Arduino-usbserial.c **** 	 uint8_t RxLEDPulse; /**< Milliseconds remaining for data Rx LED pulse */
+  50:Arduino-usbserial.c **** 	 uint8_t PingPongLEDPulse; /**< Milliseconds remaining for enumeration Tx/Rx ping-pong LED pulse *
+  51:Arduino-usbserial.c ****  } PulseMSRemaining;
+  52:Arduino-usbserial.c ****  
+  53:Arduino-usbserial.c ****  /** LUFA CDC Class driver interface configuration and state information. This structure is
+  54:Arduino-usbserial.c ****   *  passed to all CDC Class driver functions, so that multiple instances of the same class
+  55:Arduino-usbserial.c ****   *  within a device can be differentiated from one another.
+  56:Arduino-usbserial.c ****   */
+  57:Arduino-usbserial.c ****  USB_ClassInfo_CDC_Device_t VirtualSerial_CDC_Interface =
+  58:Arduino-usbserial.c **** 	 {
+  59:Arduino-usbserial.c **** 		 .Config = 
+  60:Arduino-usbserial.c **** 			 {
+  61:Arduino-usbserial.c **** 				 .ControlInterfaceNumber         = 0,
+  62:Arduino-usbserial.c ****  
+  63:Arduino-usbserial.c **** 				 .DataINEndpointNumber           = CDC_TX_EPNUM,
+  64:Arduino-usbserial.c **** 				 .DataINEndpointSize             = CDC_TXRX_EPSIZE,
+  65:Arduino-usbserial.c **** 				 .DataINEndpointDoubleBank       = false,
+  66:Arduino-usbserial.c ****  
+  67:Arduino-usbserial.c **** 				 .DataOUTEndpointNumber          = CDC_RX_EPNUM,
+  68:Arduino-usbserial.c **** 				 .DataOUTEndpointSize            = CDC_TXRX_EPSIZE,
+  69:Arduino-usbserial.c **** 				 .DataOUTEndpointDoubleBank      = false,
+  70:Arduino-usbserial.c ****  
+  71:Arduino-usbserial.c **** 				 .NotificationEndpointNumber     = CDC_NOTIFICATION_EPNUM,
+  72:Arduino-usbserial.c **** 				 .NotificationEndpointSize       = CDC_NOTIFICATION_EPSIZE,
+  73:Arduino-usbserial.c **** 				 .NotificationEndpointDoubleBank = false,
+  74:Arduino-usbserial.c **** 			 },
+  75:Arduino-usbserial.c **** 	 };
+  76:Arduino-usbserial.c ****  
+  77:Arduino-usbserial.c ****  /** Main program entry point. This routine contains the overall program flow, including initial
+  78:Arduino-usbserial.c ****   *  setup of all components and the main program loop.
+  79:Arduino-usbserial.c ****   */
+  80:Arduino-usbserial.c ****  int main(void)
+  81:Arduino-usbserial.c ****  {
+  82:Arduino-usbserial.c **** 	 SetupHardware();
+  83:Arduino-usbserial.c **** 
+  84:Arduino-usbserial.c **** 	 USBtoUSART_Buffer.is_blocking = false;
+  85:Arduino-usbserial.c **** 	 
+  86:Arduino-usbserial.c **** 	 RingBuffer_InitBuffer(&USBtoUSART_Buffer);
+  87:Arduino-usbserial.c **** 	 RingBuffer_InitBuffer(&USARTtoUSB_Buffer);
+  88:Arduino-usbserial.c ****  
+  89:Arduino-usbserial.c **** 	 sei();
+  90:Arduino-usbserial.c ****  
+  91:Arduino-usbserial.c **** 	 for (;;)
+  92:Arduino-usbserial.c **** 	 {
+  93:Arduino-usbserial.c **** 		 /* Only try to read in bytes from the CDC interface if the transmit buffer is not full */
+  94:Arduino-usbserial.c **** 		 if (!(RingBuffer_IsFull(&USBtoUSART_Buffer)))
+  95:Arduino-usbserial.c **** 		 {
+  96:Arduino-usbserial.c **** 			 int16_t ReceivedByte = CDC_Device_ReceiveByte(&VirtualSerial_CDC_Interface);
+  97:Arduino-usbserial.c ****  
+  98:Arduino-usbserial.c **** 			 /* Read bytes from the USB OUT endpoint into the USART transmit buffer */
+  99:Arduino-usbserial.c **** 			 if (!(ReceivedByte < 0))
+ 100:Arduino-usbserial.c **** 			   RingBuffer_Insert(&USBtoUSART_Buffer, ReceivedByte);
+ 101:Arduino-usbserial.c **** 		 }
+ 102:Arduino-usbserial.c **** 		 
+ 103:Arduino-usbserial.c **** 		 /* Check if the UART receive buffer flush timer has expired or the buffer is nearly full */
+ 104:Arduino-usbserial.c **** 		 RingBuff_Count_t BufferCount = RingBuffer_GetCount(&USARTtoUSB_Buffer);
+ 105:Arduino-usbserial.c **** 		 if ((TIFR0 & (1 << TOV0)) || (BufferCount > BUFFER_NEARLY_FULL))
+ 106:Arduino-usbserial.c **** 		 {
+ 107:Arduino-usbserial.c **** 			 TIFR0 |= (1 << TOV0);
+ 108:Arduino-usbserial.c ****  
+ 109:Arduino-usbserial.c **** 			 if (USARTtoUSB_Buffer.Count) {
+ 110:Arduino-usbserial.c **** 				 LEDs_TurnOnLEDs(LEDMASK_TX);
+ 111:Arduino-usbserial.c **** 				 PulseMSRemaining.TxLEDPulse = TX_RX_LED_PULSE_MS;
+ 112:Arduino-usbserial.c **** 			 }
+ 113:Arduino-usbserial.c ****  
+ 114:Arduino-usbserial.c **** 			 /* Read bytes from the USART receive buffer into the USB IN endpoint */
+ 115:Arduino-usbserial.c **** 			 while (BufferCount--)
+ 116:Arduino-usbserial.c **** 			   CDC_Device_SendByte(&VirtualSerial_CDC_Interface, RingBuffer_Remove(&USARTtoUSB_Buffer));
+ 117:Arduino-usbserial.c **** 			   
+ 118:Arduino-usbserial.c **** 			 /* Turn off TX LED(s) once the TX pulse period has elapsed */
+ 119:Arduino-usbserial.c **** 			 if (PulseMSRemaining.TxLEDPulse && !(--PulseMSRemaining.TxLEDPulse))
+ 120:Arduino-usbserial.c **** 			   LEDs_TurnOffLEDs(LEDMASK_TX);
+ 121:Arduino-usbserial.c ****  
+ 122:Arduino-usbserial.c **** 			 /* Turn off RX LED(s) once the RX pulse period has elapsed */
+ 123:Arduino-usbserial.c **** 			 if (PulseMSRemaining.RxLEDPulse && !(--PulseMSRemaining.RxLEDPulse))
+ 124:Arduino-usbserial.c **** 			   LEDs_TurnOffLEDs(LEDMASK_RX);
+ 125:Arduino-usbserial.c **** 		 }
+ 126:Arduino-usbserial.c **** 		 
+ 127:Arduino-usbserial.c **** 		 /* Load the next byte from the USART transmit buffer into the USART */
+ 128:Arduino-usbserial.c **** 		 if (!(RingBuffer_IsEmpty(&USBtoUSART_Buffer))) {
+ 129:Arduino-usbserial.c **** 		   Serial_TxByte(RingBuffer_Remove(&USBtoUSART_Buffer));
+ 130:Arduino-usbserial.c **** 			   
+ 131:Arduino-usbserial.c **** 			   LEDs_TurnOnLEDs(LEDMASK_RX);
+ 132:Arduino-usbserial.c **** 			 PulseMSRemaining.RxLEDPulse = TX_RX_LED_PULSE_MS;
+ 133:Arduino-usbserial.c **** 		 }
+ 134:Arduino-usbserial.c **** 		 
+ 135:Arduino-usbserial.c **** 		 CDC_Device_USBTask(&VirtualSerial_CDC_Interface);
+ 136:Arduino-usbserial.c **** 		 USB_USBTask();
+ 137:Arduino-usbserial.c **** 	 }
+ 138:Arduino-usbserial.c ****  }
+ 139:Arduino-usbserial.c ****  
+ 140:Arduino-usbserial.c ****  /** Configures the board hardware and chip peripherals for the demo's functionality. */
+ 141:Arduino-usbserial.c ****  void SetupHardware(void)
+ 142:Arduino-usbserial.c ****  {
+ 407               		.loc 3 142 0
+ 408               		.cfi_startproc
+ 409               	/* prologue: function */
+ 410               	/* frame size = 0 */
+ 411               	/* stack size = 0 */
+ 412               	.L__stack_usage = 0
+ 143:Arduino-usbserial.c **** 	 /* Disable watchdog if enabled by bootloader/fuses */
+ 144:Arduino-usbserial.c **** 	 MCUSR &= ~(1 << WDRF);
+ 413               		.loc 3 144 0
+ 414 0000 84B7      		in r24,0x34
+ 415 0002 877F      		andi r24,lo8(-9)
+ 416 0004 84BF      		out 0x34,r24
+ 417               	.LBB62:
+ 418               	.LBB63:
+ 419               		.file 4 "/usr/lib/avr/include/avr/wdt.h"
+   1:/usr/lib/avr/include/avr/wdt.h **** /* Copyright (c) 2002, 2004 Marek Michalkiewicz
+   2:/usr/lib/avr/include/avr/wdt.h ****    Copyright (c) 2005, 2006, 2007 Eric B. Weddington
+   3:/usr/lib/avr/include/avr/wdt.h ****    All rights reserved.
+   4:/usr/lib/avr/include/avr/wdt.h **** 
+   5:/usr/lib/avr/include/avr/wdt.h ****    Redistribution and use in source and binary forms, with or without
+   6:/usr/lib/avr/include/avr/wdt.h ****    modification, are permitted provided that the following conditions are met:
+   7:/usr/lib/avr/include/avr/wdt.h **** 
+   8:/usr/lib/avr/include/avr/wdt.h ****    * Redistributions of source code must retain the above copyright
+   9:/usr/lib/avr/include/avr/wdt.h ****      notice, this list of conditions and the following disclaimer.
+  10:/usr/lib/avr/include/avr/wdt.h **** 
+  11:/usr/lib/avr/include/avr/wdt.h ****    * Redistributions in binary form must reproduce the above copyright
+  12:/usr/lib/avr/include/avr/wdt.h ****      notice, this list of conditions and the following disclaimer in
+  13:/usr/lib/avr/include/avr/wdt.h ****      the documentation and/or other materials provided with the
+  14:/usr/lib/avr/include/avr/wdt.h ****      distribution.
+  15:/usr/lib/avr/include/avr/wdt.h **** 
+  16:/usr/lib/avr/include/avr/wdt.h ****    * Neither the name of the copyright holders nor the names of
+  17:/usr/lib/avr/include/avr/wdt.h ****      contributors may be used to endorse or promote products derived
+  18:/usr/lib/avr/include/avr/wdt.h ****      from this software without specific prior written permission.
+  19:/usr/lib/avr/include/avr/wdt.h **** 
+  20:/usr/lib/avr/include/avr/wdt.h ****   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  21:/usr/lib/avr/include/avr/wdt.h ****   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  22:/usr/lib/avr/include/avr/wdt.h ****   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  23:/usr/lib/avr/include/avr/wdt.h ****   ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+  24:/usr/lib/avr/include/avr/wdt.h ****   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+  25:/usr/lib/avr/include/avr/wdt.h ****   CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  26:/usr/lib/avr/include/avr/wdt.h ****   SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  27:/usr/lib/avr/include/avr/wdt.h ****   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+  28:/usr/lib/avr/include/avr/wdt.h ****   CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+  29:/usr/lib/avr/include/avr/wdt.h ****   ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+  30:/usr/lib/avr/include/avr/wdt.h ****   POSSIBILITY OF SUCH DAMAGE. */
+  31:/usr/lib/avr/include/avr/wdt.h **** 
+  32:/usr/lib/avr/include/avr/wdt.h **** /* $Id$ */
+  33:/usr/lib/avr/include/avr/wdt.h **** 
+  34:/usr/lib/avr/include/avr/wdt.h **** /*
+  35:/usr/lib/avr/include/avr/wdt.h ****    avr/wdt.h - macros for AVR watchdog timer
+  36:/usr/lib/avr/include/avr/wdt.h ****  */
+  37:/usr/lib/avr/include/avr/wdt.h **** 
+  38:/usr/lib/avr/include/avr/wdt.h **** #ifndef _AVR_WDT_H_
+  39:/usr/lib/avr/include/avr/wdt.h **** #define _AVR_WDT_H_
+  40:/usr/lib/avr/include/avr/wdt.h **** 
+  41:/usr/lib/avr/include/avr/wdt.h **** #include <avr/io.h>
+  42:/usr/lib/avr/include/avr/wdt.h **** #include <stdint.h>
+  43:/usr/lib/avr/include/avr/wdt.h **** 
+  44:/usr/lib/avr/include/avr/wdt.h **** /** \file */
+  45:/usr/lib/avr/include/avr/wdt.h **** /** \defgroup avr_watchdog <avr/wdt.h>: Watchdog timer handling
+  46:/usr/lib/avr/include/avr/wdt.h ****     \code #include <avr/wdt.h> \endcode
+  47:/usr/lib/avr/include/avr/wdt.h **** 
+  48:/usr/lib/avr/include/avr/wdt.h ****     This header file declares the interface to some inline macros
+  49:/usr/lib/avr/include/avr/wdt.h ****     handling the watchdog timer present in many AVR devices.  In order
+  50:/usr/lib/avr/include/avr/wdt.h ****     to prevent the watchdog timer configuration from being
+  51:/usr/lib/avr/include/avr/wdt.h ****     accidentally altered by a crashing application, a special timed
+  52:/usr/lib/avr/include/avr/wdt.h ****     sequence is required in order to change it.  The macros within
+  53:/usr/lib/avr/include/avr/wdt.h ****     this header file handle the required sequence automatically
+  54:/usr/lib/avr/include/avr/wdt.h ****     before changing any value.  Interrupts will be disabled during
+  55:/usr/lib/avr/include/avr/wdt.h ****     the manipulation.
+  56:/usr/lib/avr/include/avr/wdt.h **** 
+  57:/usr/lib/avr/include/avr/wdt.h ****     \note Depending on the fuse configuration of the particular
+  58:/usr/lib/avr/include/avr/wdt.h ****     device, further restrictions might apply, in particular it might
+  59:/usr/lib/avr/include/avr/wdt.h ****     be disallowed to turn off the watchdog timer.
+  60:/usr/lib/avr/include/avr/wdt.h **** 
+  61:/usr/lib/avr/include/avr/wdt.h ****     Note that for newer devices (ATmega88 and newer, effectively any
+  62:/usr/lib/avr/include/avr/wdt.h ****     AVR that has the option to also generate interrupts), the watchdog
+  63:/usr/lib/avr/include/avr/wdt.h ****     timer remains active even after a system reset (except a power-on
+  64:/usr/lib/avr/include/avr/wdt.h ****     condition), using the fastest prescaler value (approximately 15
+  65:/usr/lib/avr/include/avr/wdt.h ****     ms).  It is therefore required to turn off the watchdog early
+  66:/usr/lib/avr/include/avr/wdt.h ****     during program startup, the datasheet recommends a sequence like
+  67:/usr/lib/avr/include/avr/wdt.h ****     the following:
+  68:/usr/lib/avr/include/avr/wdt.h **** 
+  69:/usr/lib/avr/include/avr/wdt.h ****     \code
+  70:/usr/lib/avr/include/avr/wdt.h ****     #include <stdint.h>
+  71:/usr/lib/avr/include/avr/wdt.h ****     #include <avr/wdt.h>
+  72:/usr/lib/avr/include/avr/wdt.h **** 
+  73:/usr/lib/avr/include/avr/wdt.h ****     uint8_t mcusr_mirror __attribute__ ((section (".noinit")));
+  74:/usr/lib/avr/include/avr/wdt.h **** 
+  75:/usr/lib/avr/include/avr/wdt.h ****     void get_mcusr(void) \
+  76:/usr/lib/avr/include/avr/wdt.h ****       __attribute__((naked)) \
+  77:/usr/lib/avr/include/avr/wdt.h ****       __attribute__((section(".init3")));
+  78:/usr/lib/avr/include/avr/wdt.h ****     void get_mcusr(void)
+  79:/usr/lib/avr/include/avr/wdt.h ****     {
+  80:/usr/lib/avr/include/avr/wdt.h ****       mcusr_mirror = MCUSR;
+  81:/usr/lib/avr/include/avr/wdt.h ****       MCUSR = 0;
+  82:/usr/lib/avr/include/avr/wdt.h ****       wdt_disable();
+  83:/usr/lib/avr/include/avr/wdt.h ****     }
+  84:/usr/lib/avr/include/avr/wdt.h ****     \endcode
+  85:/usr/lib/avr/include/avr/wdt.h **** 
+  86:/usr/lib/avr/include/avr/wdt.h ****     Saving the value of MCUSR in \c mcusr_mirror is only needed if the
+  87:/usr/lib/avr/include/avr/wdt.h ****     application later wants to examine the reset source, but in particular, 
+  88:/usr/lib/avr/include/avr/wdt.h ****     clearing the watchdog reset flag before disabling the
+  89:/usr/lib/avr/include/avr/wdt.h ****     watchdog is required, according to the datasheet.
+  90:/usr/lib/avr/include/avr/wdt.h **** */
+  91:/usr/lib/avr/include/avr/wdt.h **** 
+  92:/usr/lib/avr/include/avr/wdt.h **** /**
+  93:/usr/lib/avr/include/avr/wdt.h ****    \ingroup avr_watchdog
+  94:/usr/lib/avr/include/avr/wdt.h ****    Reset the watchdog timer.  When the watchdog timer is enabled,
+  95:/usr/lib/avr/include/avr/wdt.h ****    a call to this instruction is required before the timer expires,
+  96:/usr/lib/avr/include/avr/wdt.h ****    otherwise a watchdog-initiated device reset will occur. 
+  97:/usr/lib/avr/include/avr/wdt.h **** */
+  98:/usr/lib/avr/include/avr/wdt.h **** 
+  99:/usr/lib/avr/include/avr/wdt.h **** #define wdt_reset() __asm__ __volatile__ ("wdr")
+ 100:/usr/lib/avr/include/avr/wdt.h **** 
+ 101:/usr/lib/avr/include/avr/wdt.h **** #ifndef __DOXYGEN__
+ 102:/usr/lib/avr/include/avr/wdt.h **** 
+ 103:/usr/lib/avr/include/avr/wdt.h **** #if defined(WDP3)
+ 104:/usr/lib/avr/include/avr/wdt.h **** # define _WD_PS3_MASK       _BV(WDP3)
+ 105:/usr/lib/avr/include/avr/wdt.h **** #else
+ 106:/usr/lib/avr/include/avr/wdt.h **** # define _WD_PS3_MASK       0x00
+ 107:/usr/lib/avr/include/avr/wdt.h **** #endif
+ 108:/usr/lib/avr/include/avr/wdt.h **** 
+ 109:/usr/lib/avr/include/avr/wdt.h **** #if defined(WDTCSR)
+ 110:/usr/lib/avr/include/avr/wdt.h **** #  define _WD_CONTROL_REG     WDTCSR
+ 111:/usr/lib/avr/include/avr/wdt.h **** #elif defined(WDTCR)
+ 112:/usr/lib/avr/include/avr/wdt.h **** #  define _WD_CONTROL_REG     WDTCR
+ 113:/usr/lib/avr/include/avr/wdt.h **** #else
+ 114:/usr/lib/avr/include/avr/wdt.h **** #  define _WD_CONTROL_REG     WDT
+ 115:/usr/lib/avr/include/avr/wdt.h **** #endif
+ 116:/usr/lib/avr/include/avr/wdt.h **** 
+ 117:/usr/lib/avr/include/avr/wdt.h **** #if defined(WDTOE)
+ 118:/usr/lib/avr/include/avr/wdt.h **** #define _WD_CHANGE_BIT      WDTOE
+ 119:/usr/lib/avr/include/avr/wdt.h **** #else
+ 120:/usr/lib/avr/include/avr/wdt.h **** #define _WD_CHANGE_BIT      WDCE
+ 121:/usr/lib/avr/include/avr/wdt.h **** #endif
+ 122:/usr/lib/avr/include/avr/wdt.h **** 
+ 123:/usr/lib/avr/include/avr/wdt.h **** #endif	/* !__DOXYGEN__ */
+ 124:/usr/lib/avr/include/avr/wdt.h **** 
+ 125:/usr/lib/avr/include/avr/wdt.h **** 
+ 126:/usr/lib/avr/include/avr/wdt.h **** /**
+ 127:/usr/lib/avr/include/avr/wdt.h ****    \ingroup avr_watchdog
+ 128:/usr/lib/avr/include/avr/wdt.h ****    Enable the watchdog timer, configuring it for expiry after
+ 129:/usr/lib/avr/include/avr/wdt.h ****    \c timeout (which is a combination of the \c WDP0 through
+ 130:/usr/lib/avr/include/avr/wdt.h ****    \c WDP2 bits to write into the \c WDTCR register; For those devices 
+ 131:/usr/lib/avr/include/avr/wdt.h ****    that have a \c WDTCSR register, it uses the combination of the \c WDP0 
+ 132:/usr/lib/avr/include/avr/wdt.h ****    through \c WDP3 bits).
+ 133:/usr/lib/avr/include/avr/wdt.h **** 
+ 134:/usr/lib/avr/include/avr/wdt.h ****    See also the symbolic constants \c WDTO_15MS et al.
+ 135:/usr/lib/avr/include/avr/wdt.h **** */
+ 136:/usr/lib/avr/include/avr/wdt.h **** 
+ 137:/usr/lib/avr/include/avr/wdt.h **** 
+ 138:/usr/lib/avr/include/avr/wdt.h **** #if defined(__AVR_XMEGA__)
+ 139:/usr/lib/avr/include/avr/wdt.h **** 
+ 140:/usr/lib/avr/include/avr/wdt.h **** #if defined (WDT_CTRLA) && !defined(RAMPD)
+ 141:/usr/lib/avr/include/avr/wdt.h **** 
+ 142:/usr/lib/avr/include/avr/wdt.h **** #define wdt_enable(timeout) \
+ 143:/usr/lib/avr/include/avr/wdt.h **** do { \
+ 144:/usr/lib/avr/include/avr/wdt.h **** uint8_t temp; \
+ 145:/usr/lib/avr/include/avr/wdt.h **** __asm__ __volatile__ ( \
+ 146:/usr/lib/avr/include/avr/wdt.h **** 	"wdr"									"\n\t" \
+ 147:/usr/lib/avr/include/avr/wdt.h **** 	"out %[ccp_reg], %[ioreg_cen_mask]"		"\n\t" \
+ 148:/usr/lib/avr/include/avr/wdt.h **** 	"lds %[tmp], %[wdt_reg]"				"\n\t" \
+ 149:/usr/lib/avr/include/avr/wdt.h **** 	"sbr %[tmp], %[wdt_enable_timeout]"		"\n\t" \
+ 150:/usr/lib/avr/include/avr/wdt.h **** 	"sts %[wdt_reg], %[tmp]"				"\n\t" \
+ 151:/usr/lib/avr/include/avr/wdt.h **** 	"1:lds %[tmp], %[wdt_status_reg]"		"\n\t" \
+ 152:/usr/lib/avr/include/avr/wdt.h **** 	"sbrc %[tmp], %[wdt_syncbusy_bit]"		"\n\t" \
+ 153:/usr/lib/avr/include/avr/wdt.h **** 	"rjmp 1b"								"\n\t" \
+ 154:/usr/lib/avr/include/avr/wdt.h **** 	: [tmp]					"=r" (temp) \
+ 155:/usr/lib/avr/include/avr/wdt.h **** 	: [ccp_reg]				"I"  (_SFR_IO_ADDR(CCP)), \
+ 156:/usr/lib/avr/include/avr/wdt.h **** 	  [ioreg_cen_mask]		"r"  ((uint8_t)CCP_IOREG_gc), \
+ 157:/usr/lib/avr/include/avr/wdt.h **** 	  [wdt_reg]				"n"  (_SFR_MEM_ADDR(WDT_CTRLA)), \
+ 158:/usr/lib/avr/include/avr/wdt.h **** 	  [wdt_enable_timeout]	"M"  (timeout), \
+ 159:/usr/lib/avr/include/avr/wdt.h **** 	  [wdt_status_reg]		"n"  (_SFR_MEM_ADDR(WDT_STATUS)), \
+ 160:/usr/lib/avr/include/avr/wdt.h **** 	  [wdt_syncbusy_bit]	"I"  (WDT_SYNCBUSY_bm) \
+ 161:/usr/lib/avr/include/avr/wdt.h **** ); \
+ 162:/usr/lib/avr/include/avr/wdt.h **** } while(0)
+ 163:/usr/lib/avr/include/avr/wdt.h **** 
+ 164:/usr/lib/avr/include/avr/wdt.h **** #define wdt_disable() \
+ 165:/usr/lib/avr/include/avr/wdt.h **** do { \
+ 166:/usr/lib/avr/include/avr/wdt.h **** uint8_t temp; \
+ 167:/usr/lib/avr/include/avr/wdt.h **** __asm__ __volatile__ (  \
+ 168:/usr/lib/avr/include/avr/wdt.h **** 	"wdr"								"\n\t" \
+ 169:/usr/lib/avr/include/avr/wdt.h **** 	"out %[ccp_reg], %[ioreg_cen_mask]" "\n\t" \
+ 170:/usr/lib/avr/include/avr/wdt.h **** 	"lds %[tmp], %[wdt_reg]"			"\n\t" \
+ 171:/usr/lib/avr/include/avr/wdt.h **** 	"cbr %[tmp], %[timeout_mask]"       "\n\t" \
+ 172:/usr/lib/avr/include/avr/wdt.h **** 	"sts %[wdt_reg], %[tmp]"			"\n\t" \
+ 173:/usr/lib/avr/include/avr/wdt.h ****     : [tmp]            "=r" (temp) \
+ 174:/usr/lib/avr/include/avr/wdt.h ****     : [ccp_reg]        "I" (_SFR_IO_ADDR(CCP)),       \
+ 175:/usr/lib/avr/include/avr/wdt.h ****       [ioreg_cen_mask] "r" ((uint8_t)CCP_IOREG_gc),   \
+ 176:/usr/lib/avr/include/avr/wdt.h ****       [wdt_reg]        "n" (_SFR_MEM_ADDR(WDT_CTRLA)),\
+ 177:/usr/lib/avr/include/avr/wdt.h ****       [timeout_mask]   "I" (WDT_PERIOD_gm) \
+ 178:/usr/lib/avr/include/avr/wdt.h **** ); \
+ 179:/usr/lib/avr/include/avr/wdt.h **** } while(0)
+ 180:/usr/lib/avr/include/avr/wdt.h **** 
+ 181:/usr/lib/avr/include/avr/wdt.h **** #else // defined (WDT_CTRLA) && !defined(RAMPD)
+ 182:/usr/lib/avr/include/avr/wdt.h **** 
+ 183:/usr/lib/avr/include/avr/wdt.h **** /*
+ 184:/usr/lib/avr/include/avr/wdt.h ****    wdt_enable(timeout) for xmega devices
+ 185:/usr/lib/avr/include/avr/wdt.h **** ** write signature (CCP_IOREG_gc) that enables change of protected I/O
+ 186:/usr/lib/avr/include/avr/wdt.h ****    registers to the CCP register
+ 187:/usr/lib/avr/include/avr/wdt.h **** ** At the same time,
+ 188:/usr/lib/avr/include/avr/wdt.h ****    1) set WDT change enable (WDT_CEN_bm)
+ 189:/usr/lib/avr/include/avr/wdt.h ****    2) enable WDT (WDT_ENABLE_bm)
+ 190:/usr/lib/avr/include/avr/wdt.h ****    3) set timeout (timeout)
+ 191:/usr/lib/avr/include/avr/wdt.h **** ** Synchronization starts when ENABLE bit of WDT is set. So, wait till it
+ 192:/usr/lib/avr/include/avr/wdt.h ****    finishes (SYNCBUSY of STATUS register is automatically cleared after the
+ 193:/usr/lib/avr/include/avr/wdt.h ****    sync is finished).
+ 194:/usr/lib/avr/include/avr/wdt.h **** */
+ 195:/usr/lib/avr/include/avr/wdt.h **** #define wdt_enable(timeout) \
+ 196:/usr/lib/avr/include/avr/wdt.h **** do { \
+ 197:/usr/lib/avr/include/avr/wdt.h **** uint8_t temp; \
+ 198:/usr/lib/avr/include/avr/wdt.h **** __asm__ __volatile__ (         \
+ 199:/usr/lib/avr/include/avr/wdt.h ****     "in __tmp_reg__, %[rampd]"              "\n\t" \
+ 200:/usr/lib/avr/include/avr/wdt.h ****     "out %[rampd], __zero_reg__"            "\n\t" \
+ 201:/usr/lib/avr/include/avr/wdt.h ****     "out %[ccp_reg], %[ioreg_cen_mask]"     "\n\t" \
+ 202:/usr/lib/avr/include/avr/wdt.h ****     "sts %[wdt_reg], %[wdt_enable_timeout]" "\n\t" \
+ 203:/usr/lib/avr/include/avr/wdt.h ****     "1:lds %[tmp], %[wdt_status_reg]"       "\n\t" \
+ 204:/usr/lib/avr/include/avr/wdt.h ****     "sbrc %[tmp], %[wdt_syncbusy_bit]"      "\n\t" \
+ 205:/usr/lib/avr/include/avr/wdt.h ****     "rjmp 1b"                               "\n\t" \
+ 206:/usr/lib/avr/include/avr/wdt.h ****     "out %[rampd], __tmp_reg__"             "\n\t" \
+ 207:/usr/lib/avr/include/avr/wdt.h ****     : [tmp]                "=r" (temp) \
+ 208:/usr/lib/avr/include/avr/wdt.h ****     : [rampd]              "I" (_SFR_IO_ADDR(RAMPD)),      \
+ 209:/usr/lib/avr/include/avr/wdt.h ****       [ccp_reg]            "I" (_SFR_IO_ADDR(CCP)),        \
+ 210:/usr/lib/avr/include/avr/wdt.h ****       [ioreg_cen_mask]     "r" ((uint8_t)CCP_IOREG_gc),     \
+ 211:/usr/lib/avr/include/avr/wdt.h ****       [wdt_reg]            "n" (_SFR_MEM_ADDR(WDT_CTRL)),   \
+ 212:/usr/lib/avr/include/avr/wdt.h ****       [wdt_enable_timeout] "r" ((uint8_t)(WDT_CEN_bm | WDT_ENABLE_bm | timeout)), \
+ 213:/usr/lib/avr/include/avr/wdt.h ****       [wdt_status_reg]     "n" (_SFR_MEM_ADDR(WDT_STATUS)), \
+ 214:/usr/lib/avr/include/avr/wdt.h ****       [wdt_syncbusy_bit]   "I" (WDT_SYNCBUSY_bm)            \
+ 215:/usr/lib/avr/include/avr/wdt.h ****     : "r0" \
+ 216:/usr/lib/avr/include/avr/wdt.h **** ); \
+ 217:/usr/lib/avr/include/avr/wdt.h **** } while(0)
+ 218:/usr/lib/avr/include/avr/wdt.h **** 
+ 219:/usr/lib/avr/include/avr/wdt.h **** #define wdt_disable() \
+ 220:/usr/lib/avr/include/avr/wdt.h **** __asm__ __volatile__ (  \
+ 221:/usr/lib/avr/include/avr/wdt.h ****     "in __tmp_reg__, %[rampd]"          "\n\t" \
+ 222:/usr/lib/avr/include/avr/wdt.h ****     "out %[rampd], __zero_reg__"        "\n\t" \
+ 223:/usr/lib/avr/include/avr/wdt.h ****     "out %[ccp_reg], %[ioreg_cen_mask]" "\n\t" \
+ 224:/usr/lib/avr/include/avr/wdt.h ****     "sts %[wdt_reg], %[disable_mask]"   "\n\t" \
+ 225:/usr/lib/avr/include/avr/wdt.h ****     "out %[rampd], __tmp_reg__"         "\n\t" \
+ 226:/usr/lib/avr/include/avr/wdt.h ****     : \
+ 227:/usr/lib/avr/include/avr/wdt.h ****     : [rampd]             "I" (_SFR_IO_ADDR(RAMPD)),    \
+ 228:/usr/lib/avr/include/avr/wdt.h ****       [ccp_reg]           "I" (_SFR_IO_ADDR(CCP)),      \
+ 229:/usr/lib/avr/include/avr/wdt.h ****       [ioreg_cen_mask]    "r" ((uint8_t)CCP_IOREG_gc),   \
+ 230:/usr/lib/avr/include/avr/wdt.h ****       [wdt_reg]           "n" (_SFR_MEM_ADDR(WDT_CTRL)), \
+ 231:/usr/lib/avr/include/avr/wdt.h ****       [disable_mask]      "r" ((uint8_t)((~WDT_ENABLE_bm) | WDT_CEN_bm)) \
+ 232:/usr/lib/avr/include/avr/wdt.h ****     : "r0" \
+ 233:/usr/lib/avr/include/avr/wdt.h **** );
+ 234:/usr/lib/avr/include/avr/wdt.h **** 
+ 235:/usr/lib/avr/include/avr/wdt.h **** #endif // defined (WDT_CTRLA) && !defined(RAMPD)
+ 236:/usr/lib/avr/include/avr/wdt.h **** 
+ 237:/usr/lib/avr/include/avr/wdt.h **** #elif defined(__AVR_TINY__)
+ 238:/usr/lib/avr/include/avr/wdt.h **** 
+ 239:/usr/lib/avr/include/avr/wdt.h **** #define wdt_enable(value) \
+ 240:/usr/lib/avr/include/avr/wdt.h **** __asm__ __volatile__ ( \
+ 241:/usr/lib/avr/include/avr/wdt.h ****     "in __tmp_reg__,__SREG__" "\n\t"  \
+ 242:/usr/lib/avr/include/avr/wdt.h ****     "cli" "\n\t"  \
+ 243:/usr/lib/avr/include/avr/wdt.h ****     "wdr" "\n\t"  \
+ 244:/usr/lib/avr/include/avr/wdt.h ****     "out %[CCPADDRESS],%[SIGNATURE]" "\n\t"  \
+ 245:/usr/lib/avr/include/avr/wdt.h ****     "out %[WDTREG],%[WDVALUE]" "\n\t"  \
+ 246:/usr/lib/avr/include/avr/wdt.h ****     "out __SREG__,__tmp_reg__" "\n\t"  \
+ 247:/usr/lib/avr/include/avr/wdt.h ****     : /* no outputs */  \
+ 248:/usr/lib/avr/include/avr/wdt.h ****     : [CCPADDRESS] "I" (_SFR_IO_ADDR(CCP)),  \
+ 249:/usr/lib/avr/include/avr/wdt.h ****       [SIGNATURE] "r" ((uint8_t)0xD8), \
+ 250:/usr/lib/avr/include/avr/wdt.h ****       [WDTREG] "I" (_SFR_IO_ADDR(_WD_CONTROL_REG)), \
+ 251:/usr/lib/avr/include/avr/wdt.h ****       [WDVALUE] "r" ((uint8_t)((value & 0x08 ? _WD_PS3_MASK : 0x00) \
+ 252:/usr/lib/avr/include/avr/wdt.h ****       | _BV(WDE) | (value & 0x07) )) \
+ 253:/usr/lib/avr/include/avr/wdt.h ****     : "r16" \
+ 254:/usr/lib/avr/include/avr/wdt.h **** )
+ 255:/usr/lib/avr/include/avr/wdt.h **** 
+ 256:/usr/lib/avr/include/avr/wdt.h **** #define wdt_disable() \
+ 257:/usr/lib/avr/include/avr/wdt.h **** do { \
+ 258:/usr/lib/avr/include/avr/wdt.h **** uint8_t temp_wd; \
+ 259:/usr/lib/avr/include/avr/wdt.h **** __asm__ __volatile__ ( \
+ 260:/usr/lib/avr/include/avr/wdt.h ****     "in __tmp_reg__,__SREG__" "\n\t"  \
+ 261:/usr/lib/avr/include/avr/wdt.h ****     "cli" "\n\t"  \
+ 262:/usr/lib/avr/include/avr/wdt.h ****     "wdr" "\n\t"  \
+ 263:/usr/lib/avr/include/avr/wdt.h ****     "out %[CCPADDRESS],%[SIGNATURE]" "\n\t"  \
+ 264:/usr/lib/avr/include/avr/wdt.h ****     "in  %[TEMP_WD],%[WDTREG]" "\n\t" \
+ 265:/usr/lib/avr/include/avr/wdt.h ****     "cbr %[TEMP_WD],%[WDVALUE]" "\n\t" \
+ 266:/usr/lib/avr/include/avr/wdt.h ****     "out %[WDTREG],%[TEMP_WD]" "\n\t" \
+ 267:/usr/lib/avr/include/avr/wdt.h ****     "out __SREG__,__tmp_reg__" "\n\t" \
+ 268:/usr/lib/avr/include/avr/wdt.h ****     : /*no output */ \
+ 269:/usr/lib/avr/include/avr/wdt.h ****     : [CCPADDRESS] "I" (_SFR_IO_ADDR(CCP)), \
+ 270:/usr/lib/avr/include/avr/wdt.h ****       [SIGNATURE] "r" ((uint8_t)0xD8), \
+ 271:/usr/lib/avr/include/avr/wdt.h ****       [WDTREG] "I" (_SFR_IO_ADDR(_WD_CONTROL_REG)), \
+ 272:/usr/lib/avr/include/avr/wdt.h ****       [TEMP_WD] "d" (temp_wd), \
+ 273:/usr/lib/avr/include/avr/wdt.h ****       [WDVALUE] "n" (1 << WDE) \
+ 274:/usr/lib/avr/include/avr/wdt.h ****     : "r16" \
+ 275:/usr/lib/avr/include/avr/wdt.h **** ); \
+ 276:/usr/lib/avr/include/avr/wdt.h **** }while(0)
+ 277:/usr/lib/avr/include/avr/wdt.h **** 
+ 278:/usr/lib/avr/include/avr/wdt.h **** #elif defined(CCP)
+ 279:/usr/lib/avr/include/avr/wdt.h **** 
+ 280:/usr/lib/avr/include/avr/wdt.h **** static __inline__
+ 281:/usr/lib/avr/include/avr/wdt.h **** __attribute__ ((__always_inline__))
+ 282:/usr/lib/avr/include/avr/wdt.h **** void wdt_enable (const uint8_t value)
+ 283:/usr/lib/avr/include/avr/wdt.h **** {
+ 284:/usr/lib/avr/include/avr/wdt.h **** 	if (!_SFR_IO_REG_P (CCP) && !_SFR_IO_REG_P (_WD_CONTROL_REG))
+ 285:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 286:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 287:/usr/lib/avr/include/avr/wdt.h **** 			"in __tmp_reg__,__SREG__" "\n\t"
+ 288:/usr/lib/avr/include/avr/wdt.h **** 			"cli" "\n\t"
+ 289:/usr/lib/avr/include/avr/wdt.h **** 			"wdr" "\n\t"
+ 290:/usr/lib/avr/include/avr/wdt.h **** 			"sts %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 291:/usr/lib/avr/include/avr/wdt.h **** 			"sts %[WDTREG],%[WDVALUE]" "\n\t"
+ 292:/usr/lib/avr/include/avr/wdt.h **** 			"out __SREG__,__tmp_reg__" "\n\t"
+ 293:/usr/lib/avr/include/avr/wdt.h **** 			: /* no outputs */
+ 294:/usr/lib/avr/include/avr/wdt.h **** 			: [CCPADDRESS] "n" (_SFR_MEM_ADDR(CCP)),
+ 295:/usr/lib/avr/include/avr/wdt.h **** 			[SIGNATURE] "r" ((uint8_t)0xD8),
+ 296:/usr/lib/avr/include/avr/wdt.h **** 			[WDTREG] "n" (_SFR_MEM_ADDR(_WD_CONTROL_REG)),
+ 297:/usr/lib/avr/include/avr/wdt.h **** 			[WDVALUE] "r" ((uint8_t)((value & 0x08 ? _WD_PS3_MASK : 0x00)
+ 298:/usr/lib/avr/include/avr/wdt.h **** 				| _BV(WDE) | (value & 0x07) ))
+ 299:/usr/lib/avr/include/avr/wdt.h **** 			: "r0"
+ 300:/usr/lib/avr/include/avr/wdt.h **** 			);
+ 301:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 302:/usr/lib/avr/include/avr/wdt.h **** 	else if (!_SFR_IO_REG_P (CCP) && _SFR_IO_REG_P (_WD_CONTROL_REG))
+ 303:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 304:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 305:/usr/lib/avr/include/avr/wdt.h **** 			"in __tmp_reg__,__SREG__" "\n\t"
+ 306:/usr/lib/avr/include/avr/wdt.h **** 			"cli" "\n\t"
+ 307:/usr/lib/avr/include/avr/wdt.h **** 			"wdr" "\n\t"
+ 308:/usr/lib/avr/include/avr/wdt.h **** 			"sts %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 309:/usr/lib/avr/include/avr/wdt.h **** 			"out %[WDTREG],%[WDVALUE]" "\n\t"
+ 310:/usr/lib/avr/include/avr/wdt.h **** 			"out __SREG__,__tmp_reg__" "\n\t"
+ 311:/usr/lib/avr/include/avr/wdt.h **** 			: /* no outputs */
+ 312:/usr/lib/avr/include/avr/wdt.h **** 			: [CCPADDRESS] "n" (_SFR_MEM_ADDR(CCP)),
+ 313:/usr/lib/avr/include/avr/wdt.h **** 			[SIGNATURE] "r" ((uint8_t)0xD8),
+ 314:/usr/lib/avr/include/avr/wdt.h **** 			[WDTREG] "I" (_SFR_IO_ADDR(_WD_CONTROL_REG)),
+ 315:/usr/lib/avr/include/avr/wdt.h **** 			[WDVALUE] "r" ((uint8_t)((value & 0x08 ? _WD_PS3_MASK : 0x00)
+ 316:/usr/lib/avr/include/avr/wdt.h **** 				| _BV(WDE) | (value & 0x07) ))
+ 317:/usr/lib/avr/include/avr/wdt.h **** 			: "r0"
+ 318:/usr/lib/avr/include/avr/wdt.h **** 			);
+ 319:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 320:/usr/lib/avr/include/avr/wdt.h **** 	else if (_SFR_IO_REG_P (CCP) && !_SFR_IO_REG_P (_WD_CONTROL_REG))
+ 321:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 322:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 323:/usr/lib/avr/include/avr/wdt.h **** 			"in __tmp_reg__,__SREG__" "\n\t"
+ 324:/usr/lib/avr/include/avr/wdt.h **** 			"cli" "\n\t"
+ 325:/usr/lib/avr/include/avr/wdt.h **** 			"wdr" "\n\t"
+ 326:/usr/lib/avr/include/avr/wdt.h **** 			"out %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 327:/usr/lib/avr/include/avr/wdt.h **** 			"sts %[WDTREG],%[WDVALUE]" "\n\t"
+ 328:/usr/lib/avr/include/avr/wdt.h **** 			"out __SREG__,__tmp_reg__" "\n\t"
+ 329:/usr/lib/avr/include/avr/wdt.h **** 			: /* no outputs */
+ 330:/usr/lib/avr/include/avr/wdt.h **** 			: [CCPADDRESS] "I" (_SFR_IO_ADDR(CCP)),
+ 331:/usr/lib/avr/include/avr/wdt.h **** 			[SIGNATURE] "r" ((uint8_t)0xD8),
+ 332:/usr/lib/avr/include/avr/wdt.h **** 			[WDTREG] "n" (_SFR_MEM_ADDR(_WD_CONTROL_REG)),
+ 333:/usr/lib/avr/include/avr/wdt.h **** 			[WDVALUE] "r" ((uint8_t)((value & 0x08 ? _WD_PS3_MASK : 0x00)
+ 334:/usr/lib/avr/include/avr/wdt.h **** 				| _BV(WDE) | (value & 0x07) ))
+ 335:/usr/lib/avr/include/avr/wdt.h **** 			: "r0"
+ 336:/usr/lib/avr/include/avr/wdt.h **** 			);
+ 337:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 338:/usr/lib/avr/include/avr/wdt.h **** 	else
+ 339:/usr/lib/avr/include/avr/wdt.h ****  	{
+ 340:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 341:/usr/lib/avr/include/avr/wdt.h **** 			"in __tmp_reg__,__SREG__" "\n\t"
+ 342:/usr/lib/avr/include/avr/wdt.h **** 			"cli" "\n\t"
+ 343:/usr/lib/avr/include/avr/wdt.h **** 			"wdr" "\n\t"
+ 344:/usr/lib/avr/include/avr/wdt.h **** 			"out %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 345:/usr/lib/avr/include/avr/wdt.h **** 			"out %[WDTREG],%[WDVALUE]" "\n\t"
+ 346:/usr/lib/avr/include/avr/wdt.h **** 			"out __SREG__,__tmp_reg__" "\n\t"
+ 347:/usr/lib/avr/include/avr/wdt.h **** 			: /* no outputs */
+ 348:/usr/lib/avr/include/avr/wdt.h **** 			: [CCPADDRESS] "I" (_SFR_IO_ADDR(CCP)),
+ 349:/usr/lib/avr/include/avr/wdt.h **** 			[SIGNATURE] "r" ((uint8_t)0xD8),
+ 350:/usr/lib/avr/include/avr/wdt.h **** 			[WDTREG] "I" (_SFR_IO_ADDR(_WD_CONTROL_REG)),
+ 351:/usr/lib/avr/include/avr/wdt.h **** 			[WDVALUE] "r" ((uint8_t)((value & 0x08 ? _WD_PS3_MASK : 0x00)
+ 352:/usr/lib/avr/include/avr/wdt.h **** 				| _BV(WDE) | (value & 0x07) ))
+ 353:/usr/lib/avr/include/avr/wdt.h **** 			: "r0"
+ 354:/usr/lib/avr/include/avr/wdt.h **** 			);
+ 355:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 356:/usr/lib/avr/include/avr/wdt.h **** }
+ 357:/usr/lib/avr/include/avr/wdt.h **** 
+ 358:/usr/lib/avr/include/avr/wdt.h **** static __inline__
+ 359:/usr/lib/avr/include/avr/wdt.h **** __attribute__ ((__always_inline__))
+ 360:/usr/lib/avr/include/avr/wdt.h **** void wdt_disable (void)
+ 361:/usr/lib/avr/include/avr/wdt.h **** {
+ 362:/usr/lib/avr/include/avr/wdt.h **** 	if (!_SFR_IO_REG_P (CCP) && !_SFR_IO_REG_P(_WD_CONTROL_REG))
+ 363:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 364:/usr/lib/avr/include/avr/wdt.h ****         uint8_t temp_wd;
+ 365:/usr/lib/avr/include/avr/wdt.h ****         __asm__ __volatile__ (
+ 366:/usr/lib/avr/include/avr/wdt.h **** 				"in __tmp_reg__,__SREG__" "\n\t"
+ 367:/usr/lib/avr/include/avr/wdt.h **** 				"cli" "\n\t"
+ 368:/usr/lib/avr/include/avr/wdt.h **** 				"wdr" "\n\t"
+ 369:/usr/lib/avr/include/avr/wdt.h **** 				"sts %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 370:/usr/lib/avr/include/avr/wdt.h **** 				"lds %[TEMP_WD],%[WDTREG]" "\n\t"
+ 371:/usr/lib/avr/include/avr/wdt.h **** 				"cbr %[TEMP_WD],%[WDVALUE]" "\n\t"
+ 372:/usr/lib/avr/include/avr/wdt.h **** 				"sts %[WDTREG],%[TEMP_WD]" "\n\t"
+ 373:/usr/lib/avr/include/avr/wdt.h **** 				"out __SREG__,__tmp_reg__" "\n\t"
+ 374:/usr/lib/avr/include/avr/wdt.h **** 				: /*no output */
+ 375:/usr/lib/avr/include/avr/wdt.h **** 				: [CCPADDRESS] "n" (_SFR_MEM_ADDR(CCP)),
+ 376:/usr/lib/avr/include/avr/wdt.h **** 				[SIGNATURE] "r" ((uint8_t)0xD8),
+ 377:/usr/lib/avr/include/avr/wdt.h **** 				[WDTREG] "n" (_SFR_MEM_ADDR(_WD_CONTROL_REG)),
+ 378:/usr/lib/avr/include/avr/wdt.h **** 				[TEMP_WD] "d" (temp_wd),
+ 379:/usr/lib/avr/include/avr/wdt.h **** 				[WDVALUE] "n" (1 << WDE)
+ 380:/usr/lib/avr/include/avr/wdt.h **** 				: "r0"
+ 381:/usr/lib/avr/include/avr/wdt.h **** 				);
+ 382:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 383:/usr/lib/avr/include/avr/wdt.h **** 	else if (!_SFR_IO_REG_P (CCP) && _SFR_IO_REG_P(_WD_CONTROL_REG))
+ 384:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 385:/usr/lib/avr/include/avr/wdt.h ****         uint8_t temp_wd;
+ 386:/usr/lib/avr/include/avr/wdt.h ****         __asm__ __volatile__ (
+ 387:/usr/lib/avr/include/avr/wdt.h **** 				"in __tmp_reg__,__SREG__" "\n\t"
+ 388:/usr/lib/avr/include/avr/wdt.h **** 				"cli" "\n\t"
+ 389:/usr/lib/avr/include/avr/wdt.h **** 				"wdr" "\n\t"
+ 390:/usr/lib/avr/include/avr/wdt.h **** 				"sts %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 391:/usr/lib/avr/include/avr/wdt.h **** 				"in %[TEMP_WD],%[WDTREG]" "\n\t"
+ 392:/usr/lib/avr/include/avr/wdt.h **** 				"cbr %[TEMP_WD],%[WDVALUE]" "\n\t"
+ 393:/usr/lib/avr/include/avr/wdt.h **** 				"out %[WDTREG],%[TEMP_WD]" "\n\t"
+ 394:/usr/lib/avr/include/avr/wdt.h **** 				"out __SREG__,__tmp_reg__" "\n\t"
+ 395:/usr/lib/avr/include/avr/wdt.h **** 				: /*no output */
+ 396:/usr/lib/avr/include/avr/wdt.h **** 				: [CCPADDRESS] "n" (_SFR_MEM_ADDR(CCP)),
+ 397:/usr/lib/avr/include/avr/wdt.h **** 				[SIGNATURE] "r" ((uint8_t)0xD8),
+ 398:/usr/lib/avr/include/avr/wdt.h **** 				[WDTREG] "I" (_SFR_IO_ADDR(_WD_CONTROL_REG)),
+ 399:/usr/lib/avr/include/avr/wdt.h **** 				[TEMP_WD] "d" (temp_wd),
+ 400:/usr/lib/avr/include/avr/wdt.h **** 				[WDVALUE] "n" (1 << WDE)
+ 401:/usr/lib/avr/include/avr/wdt.h **** 				: "r0"
+ 402:/usr/lib/avr/include/avr/wdt.h **** 				);
+ 403:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 404:/usr/lib/avr/include/avr/wdt.h **** 	else if (_SFR_IO_REG_P (CCP) && !_SFR_IO_REG_P(_WD_CONTROL_REG))
+ 405:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 406:/usr/lib/avr/include/avr/wdt.h ****         uint8_t temp_wd;
+ 407:/usr/lib/avr/include/avr/wdt.h ****         __asm__ __volatile__ (
+ 408:/usr/lib/avr/include/avr/wdt.h **** 				"in __tmp_reg__,__SREG__" "\n\t"
+ 409:/usr/lib/avr/include/avr/wdt.h **** 				"cli" "\n\t"
+ 410:/usr/lib/avr/include/avr/wdt.h **** 				"wdr" "\n\t"
+ 411:/usr/lib/avr/include/avr/wdt.h **** 				"out %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 412:/usr/lib/avr/include/avr/wdt.h **** 				"lds %[TEMP_WD],%[WDTREG]" "\n\t"
+ 413:/usr/lib/avr/include/avr/wdt.h **** 				"cbr %[TEMP_WD],%[WDVALUE]" "\n\t"
+ 414:/usr/lib/avr/include/avr/wdt.h **** 				"sts %[WDTREG],%[TEMP_WD]" "\n\t"
+ 415:/usr/lib/avr/include/avr/wdt.h **** 				"out __SREG__,__tmp_reg__" "\n\t"
+ 416:/usr/lib/avr/include/avr/wdt.h **** 				: /*no output */
+ 417:/usr/lib/avr/include/avr/wdt.h **** 				: [CCPADDRESS] "I" (_SFR_IO_ADDR(CCP)),
+ 418:/usr/lib/avr/include/avr/wdt.h **** 				[SIGNATURE] "r" ((uint8_t)0xD8),
+ 419:/usr/lib/avr/include/avr/wdt.h **** 				[WDTREG] "n" (_SFR_MEM_ADDR(_WD_CONTROL_REG)),
+ 420:/usr/lib/avr/include/avr/wdt.h **** 				[TEMP_WD] "d" (temp_wd),
+ 421:/usr/lib/avr/include/avr/wdt.h **** 				[WDVALUE] "n" (1 << WDE)
+ 422:/usr/lib/avr/include/avr/wdt.h **** 				: "r0"
+ 423:/usr/lib/avr/include/avr/wdt.h **** 				);
+ 424:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 425:/usr/lib/avr/include/avr/wdt.h **** 	else
+ 426:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 427:/usr/lib/avr/include/avr/wdt.h ****         uint8_t temp_wd;
+ 428:/usr/lib/avr/include/avr/wdt.h ****         __asm__ __volatile__ (
+ 429:/usr/lib/avr/include/avr/wdt.h **** 				"in __tmp_reg__,__SREG__" "\n\t"
+ 430:/usr/lib/avr/include/avr/wdt.h **** 				"cli" "\n\t"
+ 431:/usr/lib/avr/include/avr/wdt.h **** 				"wdr" "\n\t"
+ 432:/usr/lib/avr/include/avr/wdt.h **** 				"out %[CCPADDRESS],%[SIGNATURE]" "\n\t"
+ 433:/usr/lib/avr/include/avr/wdt.h **** 				"in %[TEMP_WD],%[WDTREG]" "\n\t"
+ 434:/usr/lib/avr/include/avr/wdt.h **** 				"cbr %[TEMP_WD],%[WDVALUE]" "\n\t"
+ 435:/usr/lib/avr/include/avr/wdt.h **** 				"out %[WDTREG],%[TEMP_WD]" "\n\t"
+ 436:/usr/lib/avr/include/avr/wdt.h **** 				"out __SREG__,__tmp_reg__" "\n\t"
+ 437:/usr/lib/avr/include/avr/wdt.h **** 				: /*no output */
+ 438:/usr/lib/avr/include/avr/wdt.h **** 				: [CCPADDRESS] "I" (_SFR_IO_ADDR(CCP)),
+ 439:/usr/lib/avr/include/avr/wdt.h **** 				[SIGNATURE] "r" ((uint8_t)0xD8),
+ 440:/usr/lib/avr/include/avr/wdt.h **** 				[WDTREG] "I" (_SFR_IO_ADDR(_WD_CONTROL_REG)),
+ 441:/usr/lib/avr/include/avr/wdt.h **** 				[TEMP_WD] "d" (temp_wd),
+ 442:/usr/lib/avr/include/avr/wdt.h **** 				[WDVALUE] "n" (1 << WDE)
+ 443:/usr/lib/avr/include/avr/wdt.h **** 				: "r0"
+ 444:/usr/lib/avr/include/avr/wdt.h **** 				);
+ 445:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 446:/usr/lib/avr/include/avr/wdt.h **** }
+ 447:/usr/lib/avr/include/avr/wdt.h **** 
+ 448:/usr/lib/avr/include/avr/wdt.h **** #else
+ 449:/usr/lib/avr/include/avr/wdt.h **** 
+ 450:/usr/lib/avr/include/avr/wdt.h **** static __inline__
+ 451:/usr/lib/avr/include/avr/wdt.h **** __attribute__ ((__always_inline__))
+ 452:/usr/lib/avr/include/avr/wdt.h **** void wdt_enable (const uint8_t value)
+ 453:/usr/lib/avr/include/avr/wdt.h **** {
+ 454:/usr/lib/avr/include/avr/wdt.h **** 	if (_SFR_IO_REG_P (_WD_CONTROL_REG))
+ 455:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 456:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 457:/usr/lib/avr/include/avr/wdt.h **** 				"in __tmp_reg__,__SREG__" "\n\t"
+ 458:/usr/lib/avr/include/avr/wdt.h **** 				"cli" "\n\t"
+ 459:/usr/lib/avr/include/avr/wdt.h **** 				"wdr" "\n\t"
+ 460:/usr/lib/avr/include/avr/wdt.h **** 				"out %0, %1" "\n\t"
+ 461:/usr/lib/avr/include/avr/wdt.h **** 				"out __SREG__,__tmp_reg__" "\n\t"
+ 462:/usr/lib/avr/include/avr/wdt.h **** 				"out %0, %2" "\n \t"
+ 463:/usr/lib/avr/include/avr/wdt.h **** 				: /* no outputs */
+ 464:/usr/lib/avr/include/avr/wdt.h **** 				: "I" (_SFR_IO_ADDR(_WD_CONTROL_REG)),
+ 465:/usr/lib/avr/include/avr/wdt.h **** 				"r" ((uint8_t)(_BV(_WD_CHANGE_BIT) | _BV(WDE))),
+ 466:/usr/lib/avr/include/avr/wdt.h **** 				"r" ((uint8_t) ((value & 0x08 ? _WD_PS3_MASK : 0x00) |
+ 467:/usr/lib/avr/include/avr/wdt.h **** 						_BV(WDE) | (value & 0x07)) )
+ 468:/usr/lib/avr/include/avr/wdt.h **** 				: "r0"
+ 469:/usr/lib/avr/include/avr/wdt.h **** 		);
+ 470:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 471:/usr/lib/avr/include/avr/wdt.h **** 	else
+ 472:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 473:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 474:/usr/lib/avr/include/avr/wdt.h **** 				"in __tmp_reg__,__SREG__" "\n\t"
+ 475:/usr/lib/avr/include/avr/wdt.h **** 				"cli" "\n\t"
+ 476:/usr/lib/avr/include/avr/wdt.h **** 				"wdr" "\n\t"
+ 477:/usr/lib/avr/include/avr/wdt.h **** 				"sts %0, %1" "\n\t"
+ 478:/usr/lib/avr/include/avr/wdt.h **** 				"out __SREG__,__tmp_reg__" "\n\t"
+ 479:/usr/lib/avr/include/avr/wdt.h **** 				"sts %0, %2" "\n \t"
+ 480:/usr/lib/avr/include/avr/wdt.h **** 				: /* no outputs */
+ 481:/usr/lib/avr/include/avr/wdt.h **** 				: "n" (_SFR_MEM_ADDR(_WD_CONTROL_REG)),
+ 482:/usr/lib/avr/include/avr/wdt.h **** 				"r" ((uint8_t)(_BV(_WD_CHANGE_BIT) | _BV(WDE))),
+ 483:/usr/lib/avr/include/avr/wdt.h **** 				"r" ((uint8_t) ((value & 0x08 ? _WD_PS3_MASK : 0x00) |
+ 484:/usr/lib/avr/include/avr/wdt.h **** 						_BV(WDE) | (value & 0x07)) )
+ 485:/usr/lib/avr/include/avr/wdt.h **** 				: "r0"
+ 486:/usr/lib/avr/include/avr/wdt.h **** 		);
+ 487:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 488:/usr/lib/avr/include/avr/wdt.h **** }
+ 489:/usr/lib/avr/include/avr/wdt.h **** 
+ 490:/usr/lib/avr/include/avr/wdt.h **** static __inline__
+ 491:/usr/lib/avr/include/avr/wdt.h **** __attribute__ ((__always_inline__))
+ 492:/usr/lib/avr/include/avr/wdt.h **** void wdt_disable (void)
+ 493:/usr/lib/avr/include/avr/wdt.h **** {
+ 494:/usr/lib/avr/include/avr/wdt.h **** 	if (_SFR_IO_REG_P (_WD_CONTROL_REG))
+ 495:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 496:/usr/lib/avr/include/avr/wdt.h ****         uint8_t register temp_reg;
+ 497:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 498:/usr/lib/avr/include/avr/wdt.h **** 				"in __tmp_reg__,__SREG__"    "\n\t"
+ 499:/usr/lib/avr/include/avr/wdt.h **** 				"cli"                        "\n\t"
+ 500:/usr/lib/avr/include/avr/wdt.h **** 				"wdr"                        "\n\t"
+ 501:/usr/lib/avr/include/avr/wdt.h **** 				"in  %[TEMPREG],%[WDTREG]"   "\n\t"
+ 502:/usr/lib/avr/include/avr/wdt.h **** 				"ori %[TEMPREG],%[WDCE_WDE]" "\n\t"
+ 503:/usr/lib/avr/include/avr/wdt.h **** 				"out %[WDTREG],%[TEMPREG]"   "\n\t"
+ 504:/usr/lib/avr/include/avr/wdt.h **** 				"out %[WDTREG],__zero_reg__" "\n\t"
+ 505:/usr/lib/avr/include/avr/wdt.h **** 				"out __SREG__,__tmp_reg__"   "\n\t"
+ 506:/usr/lib/avr/include/avr/wdt.h **** 				: [TEMPREG] "=d" (temp_reg)
+ 507:/usr/lib/avr/include/avr/wdt.h **** 				: [WDTREG]  "I"  (_SFR_IO_ADDR(_WD_CONTROL_REG)),
+ 508:/usr/lib/avr/include/avr/wdt.h **** 				[WDCE_WDE]  "n"  ((uint8_t)(_BV(_WD_CHANGE_BIT) | _BV(WDE)))
+ 509:/usr/lib/avr/include/avr/wdt.h **** 				: "r0"
+ 510:/usr/lib/avr/include/avr/wdt.h **** 		);
+ 511:/usr/lib/avr/include/avr/wdt.h **** 	}
+ 512:/usr/lib/avr/include/avr/wdt.h **** 	else
+ 513:/usr/lib/avr/include/avr/wdt.h **** 	{
+ 514:/usr/lib/avr/include/avr/wdt.h ****         uint8_t register temp_reg;
+ 515:/usr/lib/avr/include/avr/wdt.h **** 		__asm__ __volatile__ (
+ 420               		.loc 4 515 0
+ 421               	/* #APP */
+ 422               	 ;  515 "/usr/lib/avr/include/avr/wdt.h" 1
+ 423 0006 0FB6      		in __tmp_reg__,__SREG__
+ 424 0008 F894      		cli
+ 425 000a A895      		wdr
+ 426 000c 8091 6000 		lds r24,96
+ 427 0010 8861      		ori r24,24
+ 428 0012 8093 6000 		sts 96,r24
+ 429 0016 1092 6000 		sts 96,__zero_reg__
+ 430 001a 0FBE      		out __SREG__,__tmp_reg__
+ 431               		
+ 432               	 ;  0 "" 2
+ 433               	.LVL29:
+ 434               	/* #NOAPP */
+ 435               	.LBE63:
+ 436               	.LBE62:
+ 437               	.LBB64:
+ 438               	.LBB65:
+ 439               		.file 5 "../../LUFA/Drivers/Peripheral/Serial.h"
+   1:../../LUFA/Drivers/Peripheral/Serial.h **** /*
+   2:../../LUFA/Drivers/Peripheral/Serial.h ****              LUFA Library
+   3:../../LUFA/Drivers/Peripheral/Serial.h ****      Copyright (C) Dean Camera, 2010.
+   4:../../LUFA/Drivers/Peripheral/Serial.h ****               
+   5:../../LUFA/Drivers/Peripheral/Serial.h ****   dean [at] fourwalledcubicle [dot] com
+   6:../../LUFA/Drivers/Peripheral/Serial.h ****       www.fourwalledcubicle.com
+   7:../../LUFA/Drivers/Peripheral/Serial.h **** */
+   8:../../LUFA/Drivers/Peripheral/Serial.h **** 
+   9:../../LUFA/Drivers/Peripheral/Serial.h **** /*
+  10:../../LUFA/Drivers/Peripheral/Serial.h ****   Copyright 2010  Dean Camera (dean [at] fourwalledcubicle [dot] com)
+  11:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  12:../../LUFA/Drivers/Peripheral/Serial.h ****   Permission to use, copy, modify, distribute, and sell this 
+  13:../../LUFA/Drivers/Peripheral/Serial.h ****   software and its documentation for any purpose is hereby granted
+  14:../../LUFA/Drivers/Peripheral/Serial.h ****   without fee, provided that the above copyright notice appear in 
+  15:../../LUFA/Drivers/Peripheral/Serial.h ****   all copies and that both that the copyright notice and this
+  16:../../LUFA/Drivers/Peripheral/Serial.h ****   permission notice and warranty disclaimer appear in supporting 
+  17:../../LUFA/Drivers/Peripheral/Serial.h ****   documentation, and that the name of the author not be used in 
+  18:../../LUFA/Drivers/Peripheral/Serial.h ****   advertising or publicity pertaining to distribution of the 
+  19:../../LUFA/Drivers/Peripheral/Serial.h ****   software without specific, written prior permission.
+  20:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  21:../../LUFA/Drivers/Peripheral/Serial.h ****   The author disclaim all warranties with regard to this
+  22:../../LUFA/Drivers/Peripheral/Serial.h ****   software, including all implied warranties of merchantability
+  23:../../LUFA/Drivers/Peripheral/Serial.h ****   and fitness.  In no event shall the author be liable for any
+  24:../../LUFA/Drivers/Peripheral/Serial.h ****   special, indirect or consequential damages or any damages
+  25:../../LUFA/Drivers/Peripheral/Serial.h ****   whatsoever resulting from loss of use, data or profits, whether
+  26:../../LUFA/Drivers/Peripheral/Serial.h ****   in an action of contract, negligence or other tortious action,
+  27:../../LUFA/Drivers/Peripheral/Serial.h ****   arising out of or in connection with the use or performance of
+  28:../../LUFA/Drivers/Peripheral/Serial.h ****   this software.
+  29:../../LUFA/Drivers/Peripheral/Serial.h **** */
+  30:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  31:../../LUFA/Drivers/Peripheral/Serial.h **** /** \file
+  32:../../LUFA/Drivers/Peripheral/Serial.h ****  *  \brief Master include file for the USART peripheral driver.
+  33:../../LUFA/Drivers/Peripheral/Serial.h ****  *
+  34:../../LUFA/Drivers/Peripheral/Serial.h ****  *  Driver for the USART subsystem on supported USB AVRs.
+  35:../../LUFA/Drivers/Peripheral/Serial.h ****  */
+  36:../../LUFA/Drivers/Peripheral/Serial.h ****  
+  37:../../LUFA/Drivers/Peripheral/Serial.h **** /** \ingroup Group_PeripheralDrivers
+  38:../../LUFA/Drivers/Peripheral/Serial.h ****  *  @defgroup Group_Serial Serial USART Driver - LUFA/Drivers/Peripheral/Serial.h
+  39:../../LUFA/Drivers/Peripheral/Serial.h ****  *
+  40:../../LUFA/Drivers/Peripheral/Serial.h ****  *  \section Sec_Dependencies Module Source Dependencies
+  41:../../LUFA/Drivers/Peripheral/Serial.h ****  *  The following files must be built with any user project that uses this module:
+  42:../../LUFA/Drivers/Peripheral/Serial.h ****  *    - LUFA/Drivers/Peripheral/Serial.c <i>(Makefile source module name: LUFA_SRC_SERIAL)</i>
+  43:../../LUFA/Drivers/Peripheral/Serial.h ****  *
+  44:../../LUFA/Drivers/Peripheral/Serial.h ****  *  \section Module Description
+  45:../../LUFA/Drivers/Peripheral/Serial.h ****  *  Hardware serial USART driver. This module provides an easy to use driver for
+  46:../../LUFA/Drivers/Peripheral/Serial.h ****  *  the setup of and transfer of data over the AVR's USART port.
+  47:../../LUFA/Drivers/Peripheral/Serial.h ****  *
+  48:../../LUFA/Drivers/Peripheral/Serial.h ****  *  @{
+  49:../../LUFA/Drivers/Peripheral/Serial.h ****  */
+  50:../../LUFA/Drivers/Peripheral/Serial.h ****  
+  51:../../LUFA/Drivers/Peripheral/Serial.h **** #ifndef __SERIAL_H__
+  52:../../LUFA/Drivers/Peripheral/Serial.h **** #define __SERIAL_H__
+  53:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  54:../../LUFA/Drivers/Peripheral/Serial.h **** 	/* Includes: */
+  55:../../LUFA/Drivers/Peripheral/Serial.h **** 		#include <avr/io.h>
+  56:../../LUFA/Drivers/Peripheral/Serial.h **** 		#include <avr/pgmspace.h>
+  57:../../LUFA/Drivers/Peripheral/Serial.h **** 		#include <stdbool.h>
+  58:../../LUFA/Drivers/Peripheral/Serial.h **** 		
+  59:../../LUFA/Drivers/Peripheral/Serial.h **** 		#include "../../Common/Common.h"
+  60:../../LUFA/Drivers/Peripheral/Serial.h **** 		#include "../Misc/TerminalCodes.h"
+  61:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  62:../../LUFA/Drivers/Peripheral/Serial.h **** 	/* Enable C linkage for C++ Compilers: */
+  63:../../LUFA/Drivers/Peripheral/Serial.h **** 		#if defined(__cplusplus)
+  64:../../LUFA/Drivers/Peripheral/Serial.h **** 			extern "C" {
+  65:../../LUFA/Drivers/Peripheral/Serial.h **** 		#endif
+  66:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  67:../../LUFA/Drivers/Peripheral/Serial.h **** 	/* Public Interface - May be used in end-application: */
+  68:../../LUFA/Drivers/Peripheral/Serial.h **** 		/* Macros: */
+  69:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Macro for calculating the baud value from a given baud rate when the U2X (double speed) bit 
+  70:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  not set.
+  71:../../LUFA/Drivers/Peripheral/Serial.h **** 			 */
+  72:../../LUFA/Drivers/Peripheral/Serial.h **** 			#define SERIAL_UBBRVAL(baud)    ((((F_CPU / 16) + (baud / 2)) / (baud)) - 1)
+  73:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  74:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Macro for calculating the baud value from a given baud rate when the U2X (double speed) bit 
+  75:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  set.
+  76:../../LUFA/Drivers/Peripheral/Serial.h **** 			 */
+  77:../../LUFA/Drivers/Peripheral/Serial.h **** 			#define SERIAL_2X_UBBRVAL(baud) ((((F_CPU / 8) + (baud / 2)) / (baud)) - 1)
+  78:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  79:../../LUFA/Drivers/Peripheral/Serial.h **** 		/* Function Prototypes: */
+  80:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Transmits a given string located in program space (FLASH) through the USART.
+  81:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *
+  82:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  \param[in] FlashStringPtr  Pointer to a string located in program space.
+  83:../../LUFA/Drivers/Peripheral/Serial.h **** 			 */
+  84:../../LUFA/Drivers/Peripheral/Serial.h **** 			void Serial_TxString_P(const char* FlashStringPtr) ATTR_NON_NULL_PTR_ARG(1);
+  85:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  86:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Transmits a given string located in SRAM memory through the USART.
+  87:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *
+  88:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  \param[in] StringPtr  Pointer to a string located in SRAM space.
+  89:../../LUFA/Drivers/Peripheral/Serial.h **** 			 */
+  90:../../LUFA/Drivers/Peripheral/Serial.h **** 			void Serial_TxString(const char* StringPtr) ATTR_NON_NULL_PTR_ARG(1);
+  91:../../LUFA/Drivers/Peripheral/Serial.h **** 
+  92:../../LUFA/Drivers/Peripheral/Serial.h **** 		/* Inline Functions: */
+  93:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Initializes the USART, ready for serial data transmission and reception. This initializes th
+  94:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  standard 8-bit, no parity, 1 stop bit settings suitable for most applications.
+  95:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *
+  96:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  \param[in] BaudRate     Serial baud rate, in bits per second.
+  97:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  \param[in] DoubleSpeed  Enables double speed mode when set, halving the sample time to doubl
+  98:../../LUFA/Drivers/Peripheral/Serial.h **** 			 */
+  99:../../LUFA/Drivers/Peripheral/Serial.h **** 			static inline void Serial_Init(const uint32_t BaudRate,
+ 100:../../LUFA/Drivers/Peripheral/Serial.h **** 			                               const bool DoubleSpeed)
+ 101:../../LUFA/Drivers/Peripheral/Serial.h **** 			{
+ 102:../../LUFA/Drivers/Peripheral/Serial.h **** 				UBRR1  = (DoubleSpeed ? SERIAL_2X_UBBRVAL(BaudRate) : SERIAL_UBBRVAL(BaudRate));
+ 440               		.loc 5 102 0
+ 441 001c 87E6      		ldi r24,lo8(103)
+ 442 001e 90E0      		ldi r25,0
+ 443 0020 9093 CD00 		sts 204+1,r25
+ 444 0024 8093 CC00 		sts 204,r24
+ 103:../../LUFA/Drivers/Peripheral/Serial.h **** 
+ 104:../../LUFA/Drivers/Peripheral/Serial.h **** 				UCSR1C = ((1 << UCSZ11) | (1 << UCSZ10));
+ 445               		.loc 5 104 0
+ 446 0028 86E0      		ldi r24,lo8(6)
+ 447 002a 8093 CA00 		sts 202,r24
+ 105:../../LUFA/Drivers/Peripheral/Serial.h **** 				UCSR1A = (DoubleSpeed ? (1 << U2X1) : 0);
+ 448               		.loc 5 105 0
+ 449 002e 1092 C800 		sts 200,__zero_reg__
+ 106:../../LUFA/Drivers/Peripheral/Serial.h **** 				UCSR1B = ((1 << TXEN1)  | (1 << RXEN1));
+ 450               		.loc 5 106 0
+ 451 0032 88E1      		ldi r24,lo8(24)
+ 452 0034 8093 C900 		sts 201,r24
+ 107:../../LUFA/Drivers/Peripheral/Serial.h **** 				
+ 108:../../LUFA/Drivers/Peripheral/Serial.h **** 				DDRD  |= (1 << 3);
+ 453               		.loc 5 108 0
+ 454 0038 539A      		sbi 0xa,3
+ 109:../../LUFA/Drivers/Peripheral/Serial.h **** 				PORTD |= (1 << 2);
+ 455               		.loc 5 109 0
+ 456 003a 5A9A      		sbi 0xb,2
+ 457               	.LVL30:
+ 458               	.LBE65:
+ 459               	.LBE64:
+ 460               	.LBB66:
+ 461               	.LBB67:
+ 462               		.file 6 "./Board/LEDs.h"
+   1:./Board/LEDs.h **** /*
+   2:./Board/LEDs.h ****              LUFA Library
+   3:./Board/LEDs.h ****      Copyright (C) Dean Camera, 2010.
+   4:./Board/LEDs.h ****               
+   5:./Board/LEDs.h ****   dean [at] fourwalledcubicle [dot] com
+   6:./Board/LEDs.h ****       www.fourwalledcubicle.com
+   7:./Board/LEDs.h **** */
+   8:./Board/LEDs.h **** 
+   9:./Board/LEDs.h **** /*
+  10:./Board/LEDs.h ****   Copyright 2010  Dean Camera (dean [at] fourwalledcubicle [dot] com)
+  11:./Board/LEDs.h **** 
+  12:./Board/LEDs.h ****   Permission to use, copy, modify, distribute, and sell this 
+  13:./Board/LEDs.h ****   software and its documentation for any purpose is hereby granted
+  14:./Board/LEDs.h ****   without fee, provided that the above copyright notice appear in 
+  15:./Board/LEDs.h ****   all copies and that both that the copyright notice and this
+  16:./Board/LEDs.h ****   permission notice and warranty disclaimer appear in supporting 
+  17:./Board/LEDs.h ****   documentation, and that the name of the author not be used in 
+  18:./Board/LEDs.h ****   advertising or publicity pertaining to distribution of the 
+  19:./Board/LEDs.h ****   software without specific, written prior permission.
+  20:./Board/LEDs.h **** 
+  21:./Board/LEDs.h ****   The author disclaim all warranties with regard to this
+  22:./Board/LEDs.h ****   software, including all implied warranties of merchantability
+  23:./Board/LEDs.h ****   and fitness.  In no event shall the author be liable for any
+  24:./Board/LEDs.h ****   special, indirect or consequential damages or any damages
+  25:./Board/LEDs.h ****   whatsoever resulting from loss of use, data or profits, whether
+  26:./Board/LEDs.h ****   in an action of contract, negligence or other tortious action,
+  27:./Board/LEDs.h ****   arising out of or in connection with the use or performance of
+  28:./Board/LEDs.h ****   this software.
+  29:./Board/LEDs.h **** */
+  30:./Board/LEDs.h **** 
+  31:./Board/LEDs.h **** /*
+  32:./Board/LEDs.h ****    Board LEDs driver for the Benito board, from www.dorkbotpdx.org.
+  33:./Board/LEDs.h **** */
+  34:./Board/LEDs.h **** 
+  35:./Board/LEDs.h **** #ifndef __LEDS_ARDUINOUNO_H__
+  36:./Board/LEDs.h **** #define __LEDS_ARDUINOUNO_H__
+  37:./Board/LEDs.h **** 
+  38:./Board/LEDs.h **** 	/* Includes: */
+  39:./Board/LEDs.h **** 		#include <avr/io.h>
+  40:./Board/LEDs.h **** 
+  41:./Board/LEDs.h **** /* Enable C linkage for C++ Compilers: */
+  42:./Board/LEDs.h **** 		#if defined(__cplusplus)
+  43:./Board/LEDs.h **** 			extern "C" {
+  44:./Board/LEDs.h **** 		#endif
+  45:./Board/LEDs.h **** 
+  46:./Board/LEDs.h **** 	/* Preprocessor Checks: */
+  47:./Board/LEDs.h **** 		#if !defined(INCLUDE_FROM_LEDS_H)
+  48:./Board/LEDs.h **** 			#error Do not include this file directly. Include LUFA/Drivers/Board/LEDS.h instead.
+  49:./Board/LEDs.h **** 		#endif
+  50:./Board/LEDs.h **** 
+  51:./Board/LEDs.h **** 	/* Public Interface - May be used in end-application: */
+  52:./Board/LEDs.h **** 		/* Macros: */
+  53:./Board/LEDs.h **** 			/** LED mask for the first LED on the board. */
+  54:./Board/LEDs.h **** 			#define LEDS_LED1        (1 << 5)
+  55:./Board/LEDs.h **** 
+  56:./Board/LEDs.h **** 			/** LED mask for the second LED on the board. */
+  57:./Board/LEDs.h **** 			#define LEDS_LED2        (1 << 4)
+  58:./Board/LEDs.h **** 
+  59:./Board/LEDs.h **** 			/** LED mask for all the LEDs on the board. */
+  60:./Board/LEDs.h **** 			#define LEDS_ALL_LEDS    (LEDS_LED1 | LEDS_LED2)
+  61:./Board/LEDs.h **** 
+  62:./Board/LEDs.h **** 			/** LED mask for the none of the board LEDs */
+  63:./Board/LEDs.h **** 			#define LEDS_NO_LEDS     0
+  64:./Board/LEDs.h **** 
+  65:./Board/LEDs.h **** 		/* Inline Functions: */
+  66:./Board/LEDs.h **** 		#if !defined(__DOXYGEN__)
+  67:./Board/LEDs.h **** 			static inline void LEDs_Init(void)
+  68:./Board/LEDs.h **** 			{
+  69:./Board/LEDs.h **** 				DDRD  |= LEDS_ALL_LEDS;
+ 463               		.loc 6 69 0
+ 464 003c 8AB1      		in r24,0xa
+ 465 003e 8063      		ori r24,lo8(48)
+ 466 0040 8AB9      		out 0xa,r24
+  70:./Board/LEDs.h **** 				PORTD |= LEDS_ALL_LEDS;
+ 467               		.loc 6 70 0
+ 468 0042 8BB1      		in r24,0xb
+ 469 0044 8063      		ori r24,lo8(48)
+ 470 0046 8BB9      		out 0xb,r24
+ 471               	.LBE67:
+ 472               	.LBE66:
+ 145:Arduino-usbserial.c **** 	 wdt_disable();
+ 146:Arduino-usbserial.c ****  
+ 147:Arduino-usbserial.c **** 	 /* Hardware Initialization */
+ 148:Arduino-usbserial.c **** 	 Serial_Init(9600, false);
+ 149:Arduino-usbserial.c **** 	 LEDs_Init();
+ 150:Arduino-usbserial.c **** 	 USB_Init();
+ 473               		.loc 3 150 0
+ 474 0048 0E94 0000 		call USB_Init
+ 475               	.LVL31:
+ 151:Arduino-usbserial.c ****  
+ 152:Arduino-usbserial.c **** 	 /* Start the flush timer so that overflows occur rapidly to push received bytes to the USB interf
+ 153:Arduino-usbserial.c **** 	 TCCR0B = (1 << CS02);
+ 476               		.loc 3 153 0
+ 477 004c 84E0      		ldi r24,lo8(4)
+ 478 004e 85BD      		out 0x25,r24
+ 154:Arduino-usbserial.c **** 	 
+ 155:Arduino-usbserial.c **** 	 /* Pull target /RESET line high */
+ 156:Arduino-usbserial.c **** 	 AVR_RESET_LINE_PORT |= AVR_RESET_LINE_MASK;
+ 479               		.loc 3 156 0
+ 480 0050 5F9A      		sbi 0xb,7
+ 157:Arduino-usbserial.c **** 	 AVR_RESET_LINE_DDR  |= AVR_RESET_LINE_MASK;
+ 481               		.loc 3 157 0
+ 482 0052 579A      		sbi 0xa,7
+ 483 0054 0895      		ret
+ 484               		.cfi_endproc
+ 485               	.LFE91:
+ 487               		.section	.text.startup.main,"ax",@progbits
+ 488               	.global	main
+ 490               	main:
+ 491               	.LFB90:
+  81:Arduino-usbserial.c **** 	 SetupHardware();
+ 492               		.loc 3 81 0
+ 493               		.cfi_startproc
+ 494               	/* prologue: function */
+ 495               	/* frame size = 0 */
+ 496               	/* stack size = 0 */
+ 497               	.L__stack_usage = 0
+  82:Arduino-usbserial.c **** 
+ 498               		.loc 3 82 0
+ 499 0000 0E94 0000 		call SetupHardware
+ 500               	.LVL32:
+  84:Arduino-usbserial.c **** 	 
+ 501               		.loc 3 84 0
+ 502 0004 80E0      		ldi r24,lo8(USBtoUSART_Buffer)
+ 503 0006 90E0      		ldi r25,hi8(USBtoUSART_Buffer)
+ 504 0008 1092 0000 		sts USBtoUSART_Buffer+133,__zero_reg__
+ 505               	.LVL33:
+ 506               	.LBB119:
+ 507               	.LBB120:
+ 524:Lib/LightweightRingBuff.h **** 	{
+ 508               		.loc 1 524 0
+ 509 000c 2FB7      		in r18,__SREG__
+ 510               	.LVL34:
+ 511               	.LBB121:
+ 512               	.LBB122:
+  50:/usr/lib/avr/include/util/atomic.h ****     return 1;
+ 513               		.loc 2 50 0
+ 514               	/* #APP */
+ 515               	 ;  50 "/usr/lib/avr/include/util/atomic.h" 1
+ 516 000e F894      		cli
+ 517               	 ;  0 "" 2
+ 518               	.LVL35:
+ 519               	/* #NOAPP */
+ 520               	.LBE122:
+ 521               	.LBE121:
+ 526:Lib/LightweightRingBuff.h **** 		Buffer->Out = Buffer->Buffer;
+ 522               		.loc 1 526 0
+ 523 0010 9093 0000 		sts USBtoUSART_Buffer+128+1,r25
+ 524 0014 8093 0000 		sts USBtoUSART_Buffer+128,r24
+ 527:Lib/LightweightRingBuff.h **** 	}
+ 525               		.loc 1 527 0
+ 526 0018 9093 0000 		sts USBtoUSART_Buffer+130+1,r25
+ 527 001c 8093 0000 		sts USBtoUSART_Buffer+130,r24
+ 528               	.LVL36:
+ 529               	.LBB123:
+ 530               	.LBB124:
+  70:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+ 531               		.loc 2 70 0
+ 532 0020 2FBF      		out __SREG__,r18
+ 533               		.loc 2 71 0
+ 534               	.LVL37:
+ 535               	.LBE124:
+ 536               	.LBE123:
+ 537               	.LBE120:
+ 538               	.LBE119:
+ 539               	.LBB125:
+ 540               	.LBB126:
+ 524:Lib/LightweightRingBuff.h **** 	{
+ 541               		.loc 1 524 0
+ 542 0022 2FB7      		in r18,__SREG__
+ 543               	.LVL38:
+ 544               	.LBB127:
+ 545               	.LBB128:
+  50:/usr/lib/avr/include/util/atomic.h ****     return 1;
+ 546               		.loc 2 50 0
+ 547               	/* #APP */
+ 548               	 ;  50 "/usr/lib/avr/include/util/atomic.h" 1
+ 549 0024 F894      		cli
+ 550               	 ;  0 "" 2
+ 551               	.LVL39:
+ 552               	/* #NOAPP */
+ 553               	.LBE128:
+ 554               	.LBE127:
+ 526:Lib/LightweightRingBuff.h **** 		Buffer->Out = Buffer->Buffer;
+ 555               		.loc 1 526 0
+ 556 0026 80E0      		ldi r24,lo8(USARTtoUSB_Buffer)
+ 557 0028 90E0      		ldi r25,hi8(USARTtoUSB_Buffer)
+ 558 002a 9093 0000 		sts USARTtoUSB_Buffer+128+1,r25
+ 559 002e 8093 0000 		sts USARTtoUSB_Buffer+128,r24
+ 527:Lib/LightweightRingBuff.h **** 	}
+ 560               		.loc 1 527 0
+ 561 0032 9093 0000 		sts USARTtoUSB_Buffer+130+1,r25
+ 562 0036 8093 0000 		sts USARTtoUSB_Buffer+130,r24
+ 563               	.LVL40:
+ 564               	.LBB129:
+ 565               	.LBB130:
+  70:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+ 566               		.loc 2 70 0
+ 567 003a 2FBF      		out __SREG__,r18
+ 568               		.loc 2 71 0
+ 569               	.LVL41:
+ 570               	.LBE130:
+ 571               	.LBE129:
+ 572               	.LBE126:
+ 573               	.LBE125:
+  89:Arduino-usbserial.c ****  
+ 574               		.loc 3 89 0
+ 575               	/* #APP */
+ 576               	 ;  89 "Arduino-usbserial.c" 1
+ 577 003c 7894      		sei
+ 578               	 ;  0 "" 2
+ 579               	/* #NOAPP */
+ 580               	.LBB131:
+ 111:Arduino-usbserial.c **** 			 }
+ 581               		.loc 3 111 0
+ 582 003e D3E0      		ldi r29,lo8(3)
+ 583               	.LVL42:
+ 584               	.L33:
+ 585               	.LBB132:
+ 586               	.LBB133:
+ 587               	.LBB134:
+ 588               	.LBB135:
+ 548:Lib/LightweightRingBuff.h **** 	{
+ 589               		.loc 1 548 0
+ 590 0040 9FB7      		in r25,__SREG__
+ 591               	.LVL43:
+ 592               	.LBB136:
+ 593               	.LBB137:
+  50:/usr/lib/avr/include/util/atomic.h ****     return 1;
+ 594               		.loc 2 50 0
+ 595               	/* #APP */
+ 596               	 ;  50 "/usr/lib/avr/include/util/atomic.h" 1
+ 597 0042 F894      		cli
+ 598               	 ;  0 "" 2
+ 599               	.LVL44:
+ 600               	/* #NOAPP */
+ 601               	.LBE137:
+ 602               	.LBE136:
+ 550:Lib/LightweightRingBuff.h **** 	}
+ 603               		.loc 1 550 0
+ 604 0044 8091 0000 		lds r24,USBtoUSART_Buffer+132
+ 605               	.LVL45:
+ 606               	.LBB138:
+ 607               	.LBB139:
+  70:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+ 608               		.loc 2 70 0
+ 609 0048 9FBF      		out __SREG__,r25
+ 610               		.loc 2 71 0
+ 611               	.LVL46:
+ 612               	.LBE139:
+ 613               	.LBE138:
+ 614               	.LBE135:
+ 615               	.LBE134:
+ 616               	.LBE133:
+ 617               	.LBE132:
+  94:Arduino-usbserial.c **** 		 {
+ 618               		.loc 3 94 0
+ 619 004a 8038      		cpi r24,lo8(-128)
+ 620 004c 01F0      		breq .L20
+ 621               	.LBB140:
+  96:Arduino-usbserial.c ****  
+ 622               		.loc 3 96 0
+ 623 004e 80E0      		ldi r24,lo8(VirtualSerial_CDC_Interface)
+ 624 0050 90E0      		ldi r25,hi8(VirtualSerial_CDC_Interface)
+ 625 0052 0E94 0000 		call CDC_Device_ReceiveByte
+ 626               	.LVL47:
+  99:Arduino-usbserial.c **** 			   RingBuffer_Insert(&USBtoUSART_Buffer, ReceivedByte);
+ 627               		.loc 3 99 0
+ 628 0056 97FD      		sbrc r25,7
+ 629 0058 00C0      		rjmp .L20
+ 100:Arduino-usbserial.c **** 		 }
+ 630               		.loc 3 100 0
+ 631 005a 682F      		mov r22,r24
+ 632 005c 80E0      		ldi r24,lo8(USBtoUSART_Buffer)
+ 633 005e 90E0      		ldi r25,hi8(USBtoUSART_Buffer)
+ 634               	.LVL48:
+ 635 0060 0E94 0000 		call RingBuffer_Insert
+ 636               	.LVL49:
+ 637               	.L20:
+ 638               	.LBE140:
+ 639               	.LBB141:
+ 640               	.LBB142:
+ 641               	.LBB143:
+ 548:Lib/LightweightRingBuff.h **** 	{
+ 642               		.loc 1 548 0
+ 643 0064 8FB7      		in r24,__SREG__
+ 644               	.LVL50:
+ 645               	.LBB144:
+ 646               	.LBB145:
+  50:/usr/lib/avr/include/util/atomic.h ****     return 1;
+ 647               		.loc 2 50 0
+ 648               	/* #APP */
+ 649               	 ;  50 "/usr/lib/avr/include/util/atomic.h" 1
+ 650 0066 F894      		cli
+ 651               	 ;  0 "" 2
+ 652               	.LVL51:
+ 653               	/* #NOAPP */
+ 654               	.LBE145:
+ 655               	.LBE144:
+ 550:Lib/LightweightRingBuff.h **** 	}
+ 656               		.loc 1 550 0
+ 657 0068 C091 0000 		lds r28,USARTtoUSB_Buffer+132
+ 658               	.LVL52:
+ 659               	.LBB146:
+ 660               	.LBB147:
+  70:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+ 661               		.loc 2 70 0
+ 662 006c 8FBF      		out __SREG__,r24
+ 663               		.loc 2 71 0
+ 664               	.LVL53:
+ 665               	.LBE147:
+ 666               	.LBE146:
+ 667               	.LBE143:
+ 668               	.LBE142:
+ 669               	.LBE141:
+ 105:Arduino-usbserial.c **** 		 {
+ 670               		.loc 3 105 0
+ 671 006e A899      		sbic 0x15,0
+ 672 0070 00C0      		rjmp .L22
+ 105:Arduino-usbserial.c **** 		 {
+ 673               		.loc 3 105 0 is_stmt 0 discriminator 1
+ 674 0072 C136      		cpi r28,lo8(97)
+ 675 0074 00F0      		brlo .L23
+ 676               	.L22:
+ 107:Arduino-usbserial.c ****  
+ 677               		.loc 3 107 0 is_stmt 1
+ 678 0076 A89A      		sbi 0x15,0
+ 109:Arduino-usbserial.c **** 				 LEDs_TurnOnLEDs(LEDMASK_TX);
+ 679               		.loc 3 109 0
+ 680 0078 8091 0000 		lds r24,USARTtoUSB_Buffer+132
+ 681 007c 8823      		tst r24
+ 682 007e 01F0      		breq .L25
+ 683               	.LVL54:
+ 684               	.LBB148:
+ 685               	.LBB149:
+  71:./Board/LEDs.h **** 			}
+  72:./Board/LEDs.h **** 			
+  73:./Board/LEDs.h **** 			static inline void LEDs_TurnOnLEDs(const uint8_t LEDMask)
+  74:./Board/LEDs.h **** 			{
+  75:./Board/LEDs.h **** 				PORTD &= ~LEDMask;
+ 686               		.loc 6 75 0
+ 687 0080 5D98      		cbi 0xb,5
+ 688               	.LVL55:
+ 689               	.LBE149:
+ 690               	.LBE148:
+ 111:Arduino-usbserial.c **** 			 }
+ 691               		.loc 3 111 0
+ 692 0082 D093 0000 		sts PulseMSRemaining,r29
+ 693               	.L25:
+ 694               	.LVL56:
+ 115:Arduino-usbserial.c **** 			   CDC_Device_SendByte(&VirtualSerial_CDC_Interface, RingBuffer_Remove(&USARTtoUSB_Buffer));
+ 695               		.loc 3 115 0
+ 696 0086 CC23      		tst r28
+ 697 0088 01F0      		breq .L45
+ 116:Arduino-usbserial.c **** 			   
+ 698               		.loc 3 116 0
+ 699 008a 80E0      		ldi r24,lo8(USARTtoUSB_Buffer)
+ 700 008c 90E0      		ldi r25,hi8(USARTtoUSB_Buffer)
+ 701 008e 0E94 0000 		call RingBuffer_Remove
+ 702               	.LVL57:
+ 703 0092 682F      		mov r22,r24
+ 704 0094 80E0      		ldi r24,lo8(VirtualSerial_CDC_Interface)
+ 705 0096 90E0      		ldi r25,hi8(VirtualSerial_CDC_Interface)
+ 706 0098 0E94 0000 		call CDC_Device_SendByte
+ 707               	.LVL58:
+ 708 009c C150      		subi r28,lo8(-(-1))
+ 709               	.LVL59:
+ 710 009e 00C0      		rjmp .L25
+ 711               	.LVL60:
+ 712               	.L45:
+ 119:Arduino-usbserial.c **** 			   LEDs_TurnOffLEDs(LEDMASK_TX);
+ 713               		.loc 3 119 0
+ 714 00a0 8091 0000 		lds r24,PulseMSRemaining
+ 715 00a4 8823      		tst r24
+ 716 00a6 01F0      		breq .L28
+ 119:Arduino-usbserial.c **** 			   LEDs_TurnOffLEDs(LEDMASK_TX);
+ 717               		.loc 3 119 0 is_stmt 0 discriminator 1
+ 718 00a8 8091 0000 		lds r24,PulseMSRemaining
+ 719 00ac 8150      		subi r24,lo8(-(-1))
+ 720 00ae 8093 0000 		sts PulseMSRemaining,r24
+ 721 00b2 8111      		cpse r24,__zero_reg__
+ 722 00b4 00C0      		rjmp .L28
+ 723               	.LVL61:
+ 724               	.LBB150:
+ 725               	.LBB151:
+  76:./Board/LEDs.h **** 			}
+  77:./Board/LEDs.h **** 
+  78:./Board/LEDs.h **** 			static inline void LEDs_TurnOffLEDs(const uint8_t LEDMask)
+  79:./Board/LEDs.h **** 			{
+  80:./Board/LEDs.h **** 				PORTD |= LEDMask;
+ 726               		.loc 6 80 0 is_stmt 1
+ 727 00b6 5D9A      		sbi 0xb,5
+ 728               	.LVL62:
+ 729               	.L28:
+ 730               	.LBE151:
+ 731               	.LBE150:
+ 123:Arduino-usbserial.c **** 			   LEDs_TurnOffLEDs(LEDMASK_RX);
+ 732               		.loc 3 123 0
+ 733 00b8 8091 0000 		lds r24,PulseMSRemaining+1
+ 734 00bc 8823      		tst r24
+ 735 00be 01F0      		breq .L23
+ 123:Arduino-usbserial.c **** 			   LEDs_TurnOffLEDs(LEDMASK_RX);
+ 736               		.loc 3 123 0 is_stmt 0 discriminator 1
+ 737 00c0 8091 0000 		lds r24,PulseMSRemaining+1
+ 738 00c4 8150      		subi r24,lo8(-(-1))
+ 739 00c6 8093 0000 		sts PulseMSRemaining+1,r24
+ 740 00ca 8111      		cpse r24,__zero_reg__
+ 741 00cc 00C0      		rjmp .L23
+ 742               	.LVL63:
+ 743               	.LBB152:
+ 744               	.LBB153:
+ 745               		.loc 6 80 0 is_stmt 1
+ 746 00ce 5C9A      		sbi 0xb,4
+ 747               	.LVL64:
+ 748               	.L23:
+ 749               	.LBE153:
+ 750               	.LBE152:
+ 751               	.LBB154:
+ 752               	.LBB155:
+ 753               	.LBB156:
+ 754               	.LBB157:
+ 548:Lib/LightweightRingBuff.h **** 	{
+ 755               		.loc 1 548 0
+ 756 00d0 9FB7      		in r25,__SREG__
+ 757               	.LVL65:
+ 758               	.LBB158:
+ 759               	.LBB159:
+  50:/usr/lib/avr/include/util/atomic.h ****     return 1;
+ 760               		.loc 2 50 0
+ 761               	/* #APP */
+ 762               	 ;  50 "/usr/lib/avr/include/util/atomic.h" 1
+ 763 00d2 F894      		cli
+ 764               	 ;  0 "" 2
+ 765               	.LVL66:
+ 766               	/* #NOAPP */
+ 767               	.LBE159:
+ 768               	.LBE158:
+ 550:Lib/LightweightRingBuff.h **** 	}
+ 769               		.loc 1 550 0
+ 770 00d4 8091 0000 		lds r24,USBtoUSART_Buffer+132
+ 771               	.LVL67:
+ 772               	.LBB160:
+ 773               	.LBB161:
+  70:/usr/lib/avr/include/util/atomic.h ****     __asm__ volatile ("" ::: "memory");
+ 774               		.loc 2 70 0
+ 775 00d8 9FBF      		out __SREG__,r25
+ 776               		.loc 2 71 0
+ 777               	.LVL68:
+ 778               	.LBE161:
+ 779               	.LBE160:
+ 780               	.LBE157:
+ 781               	.LBE156:
+ 782               	.LBE155:
+ 783               	.LBE154:
+ 128:Arduino-usbserial.c **** 		   Serial_TxByte(RingBuffer_Remove(&USBtoUSART_Buffer));
+ 784               		.loc 3 128 0
+ 785 00da 8823      		tst r24
+ 786 00dc 01F0      		breq .L31
+ 129:Arduino-usbserial.c **** 			   
+ 787               		.loc 3 129 0
+ 788 00de 80E0      		ldi r24,lo8(USBtoUSART_Buffer)
+ 789 00e0 90E0      		ldi r25,hi8(USBtoUSART_Buffer)
+ 790 00e2 0E94 0000 		call RingBuffer_Remove
+ 791               	.LVL69:
+ 792               	.L32:
+ 793               	.LBB162:
+ 794               	.LBB163:
+ 110:../../LUFA/Drivers/Peripheral/Serial.h **** 			}
+ 111:../../LUFA/Drivers/Peripheral/Serial.h **** 
+ 112:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Turns off the USART driver, disabling and returning used hardware to their default configura
+ 113:../../LUFA/Drivers/Peripheral/Serial.h **** 			static inline void Serial_ShutDown(void)
+ 114:../../LUFA/Drivers/Peripheral/Serial.h **** 			{
+ 115:../../LUFA/Drivers/Peripheral/Serial.h **** 				UCSR1B = 0;
+ 116:../../LUFA/Drivers/Peripheral/Serial.h **** 				UCSR1A = 0;
+ 117:../../LUFA/Drivers/Peripheral/Serial.h **** 				UCSR1C = 0;
+ 118:../../LUFA/Drivers/Peripheral/Serial.h **** 
+ 119:../../LUFA/Drivers/Peripheral/Serial.h **** 				UBRR1  = 0;
+ 120:../../LUFA/Drivers/Peripheral/Serial.h **** 				
+ 121:../../LUFA/Drivers/Peripheral/Serial.h **** 				DDRD  &= ~(1 << 3);
+ 122:../../LUFA/Drivers/Peripheral/Serial.h **** 				PORTD &= ~(1 << 2);
+ 123:../../LUFA/Drivers/Peripheral/Serial.h **** 			}
+ 124:../../LUFA/Drivers/Peripheral/Serial.h **** 
+ 125:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Indicates whether a character has been received through the USART.
+ 126:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *
+ 127:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  \return Boolean true if a character has been received, false otherwise.
+ 128:../../LUFA/Drivers/Peripheral/Serial.h **** 			 */
+ 129:../../LUFA/Drivers/Peripheral/Serial.h **** 			static inline bool Serial_IsCharReceived(void) ATTR_WARN_UNUSED_RESULT ATTR_ALWAYS_INLINE;
+ 130:../../LUFA/Drivers/Peripheral/Serial.h **** 			static inline bool Serial_IsCharReceived(void)
+ 131:../../LUFA/Drivers/Peripheral/Serial.h **** 			{
+ 132:../../LUFA/Drivers/Peripheral/Serial.h **** 				return ((UCSR1A & (1 << RXC1)) ? true : false);
+ 133:../../LUFA/Drivers/Peripheral/Serial.h **** 			}
+ 134:../../LUFA/Drivers/Peripheral/Serial.h **** 			
+ 135:../../LUFA/Drivers/Peripheral/Serial.h **** 			/** Transmits a given byte through the USART.
+ 136:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *
+ 137:../../LUFA/Drivers/Peripheral/Serial.h **** 			 *  \param[in] DataByte  Byte to transmit through the USART.
+ 138:../../LUFA/Drivers/Peripheral/Serial.h **** 			 */
+ 139:../../LUFA/Drivers/Peripheral/Serial.h **** 			static inline void Serial_TxByte(const char DataByte) ATTR_ALWAYS_INLINE;
+ 140:../../LUFA/Drivers/Peripheral/Serial.h **** 			static inline void Serial_TxByte(const char DataByte)
+ 141:../../LUFA/Drivers/Peripheral/Serial.h **** 			{
+ 142:../../LUFA/Drivers/Peripheral/Serial.h **** 				while (!(UCSR1A & (1 << UDRE1)));
+ 795               		.loc 5 142 0
+ 796 00e6 9091 C800 		lds r25,200
+ 797 00ea 95FF      		sbrs r25,5
+ 798 00ec 00C0      		rjmp .L32
+ 143:../../LUFA/Drivers/Peripheral/Serial.h **** 				UDR1 = DataByte;
+ 799               		.loc 5 143 0
+ 800 00ee 8093 CE00 		sts 206,r24
+ 801               	.LVL70:
+ 802               	.LBE163:
+ 803               	.LBE162:
+ 804               	.LBB164:
+ 805               	.LBB165:
+  75:./Board/LEDs.h **** 			}
+ 806               		.loc 6 75 0
+ 807 00f2 5C98      		cbi 0xb,4
+ 808               	.LVL71:
+ 809               	.LBE165:
+ 810               	.LBE164:
+ 132:Arduino-usbserial.c **** 		 }
+ 811               		.loc 3 132 0
+ 812 00f4 D093 0000 		sts PulseMSRemaining+1,r29
+ 813               	.L31:
+ 135:Arduino-usbserial.c **** 		 USB_USBTask();
+ 814               		.loc 3 135 0
+ 815 00f8 80E0      		ldi r24,lo8(VirtualSerial_CDC_Interface)
+ 816 00fa 90E0      		ldi r25,hi8(VirtualSerial_CDC_Interface)
+ 817 00fc 0E94 0000 		call CDC_Device_USBTask
+ 818               	.LVL72:
+ 136:Arduino-usbserial.c **** 	 }
+ 819               		.loc 3 136 0
+ 820 0100 0E94 0000 		call USB_USBTask
+ 821               	.LVL73:
+ 822               	.LBE131:
+ 137:Arduino-usbserial.c ****  }
+ 823               		.loc 3 137 0
+ 824 0104 00C0      		rjmp .L33
+ 825               		.cfi_endproc
+ 826               	.LFE90:
+ 828               		.section	.text.EVENT_USB_Device_ConfigurationChanged,"ax",@progbits
+ 829               	.global	EVENT_USB_Device_ConfigurationChanged
+ 831               	EVENT_USB_Device_ConfigurationChanged:
+ 832               	.LFB92:
+ 158:Arduino-usbserial.c ****  }
+ 159:Arduino-usbserial.c ****  
+ 160:Arduino-usbserial.c ****  /** Event handler for the library USB Configuration Changed event. */
+ 161:Arduino-usbserial.c ****  void EVENT_USB_Device_ConfigurationChanged(void)
+ 162:Arduino-usbserial.c ****  {
+ 833               		.loc 3 162 0
+ 834               		.cfi_startproc
+ 835               	/* prologue: function */
+ 836               	/* frame size = 0 */
+ 837               	/* stack size = 0 */
+ 838               	.L__stack_usage = 0
+ 163:Arduino-usbserial.c **** 	 CDC_Device_ConfigureEndpoints(&VirtualSerial_CDC_Interface);
+ 839               		.loc 3 163 0
+ 840 0000 80E0      		ldi r24,lo8(VirtualSerial_CDC_Interface)
+ 841 0002 90E0      		ldi r25,hi8(VirtualSerial_CDC_Interface)
+ 842 0004 0C94 0000 		jmp CDC_Device_ConfigureEndpoints
+ 843               	.LVL74:
+ 844               		.cfi_endproc
+ 845               	.LFE92:
+ 847               		.section	.text.EVENT_USB_Device_UnhandledControlRequest,"ax",@progbits
+ 848               	.global	EVENT_USB_Device_UnhandledControlRequest
+ 850               	EVENT_USB_Device_UnhandledControlRequest:
+ 851               	.LFB93:
+ 164:Arduino-usbserial.c ****  }
+ 165:Arduino-usbserial.c ****  
+ 166:Arduino-usbserial.c ****  /** Event handler for the library USB Unhandled Control Request event. */
+ 167:Arduino-usbserial.c ****  void EVENT_USB_Device_UnhandledControlRequest(void)
+ 168:Arduino-usbserial.c ****  {
+ 852               		.loc 3 168 0
+ 853               		.cfi_startproc
+ 854               	/* prologue: function */
+ 855               	/* frame size = 0 */
+ 856               	/* stack size = 0 */
+ 857               	.L__stack_usage = 0
+ 169:Arduino-usbserial.c **** 	 CDC_Device_ProcessControlRequest(&VirtualSerial_CDC_Interface);
+ 858               		.loc 3 169 0
+ 859 0000 80E0      		ldi r24,lo8(VirtualSerial_CDC_Interface)
+ 860 0002 90E0      		ldi r25,hi8(VirtualSerial_CDC_Interface)
+ 861 0004 0C94 0000 		jmp CDC_Device_ProcessControlRequest
+ 862               	.LVL75:
+ 863               		.cfi_endproc
+ 864               	.LFE93:
+ 866               		.section	.text.EVENT_CDC_Device_LineEncodingChanged,"ax",@progbits
+ 867               	.global	EVENT_CDC_Device_LineEncodingChanged
+ 869               	EVENT_CDC_Device_LineEncodingChanged:
+ 870               	.LFB94:
+ 170:Arduino-usbserial.c ****  }
+ 171:Arduino-usbserial.c ****  
+ 172:Arduino-usbserial.c ****  /** Event handler for the CDC Class driver Line Encoding Changed event.
+ 173:Arduino-usbserial.c ****   *
+ 174:Arduino-usbserial.c ****   *  \param[in] CDCInterfaceInfo  Pointer to the CDC class interface configuration structure being 
+ 175:Arduino-usbserial.c ****   */
+ 176:Arduino-usbserial.c ****  void EVENT_CDC_Device_LineEncodingChanged(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
+ 177:Arduino-usbserial.c ****  {
+ 871               		.loc 3 177 0
+ 872               		.cfi_startproc
+ 873               	.LVL76:
+ 874 0000 0F93      		push r16
+ 875               	.LCFI9:
+ 876               		.cfi_def_cfa_offset 3
+ 877               		.cfi_offset 16, -2
+ 878 0002 1F93      		push r17
+ 879               	.LCFI10:
+ 880               		.cfi_def_cfa_offset 4
+ 881               		.cfi_offset 17, -3
+ 882 0004 CF93      		push r28
+ 883               	.LCFI11:
+ 884               		.cfi_def_cfa_offset 5
+ 885               		.cfi_offset 28, -4
+ 886               	/* prologue: function */
+ 887               	/* frame size = 0 */
+ 888               	/* stack size = 3 */
+ 889               	.L__stack_usage = 3
+ 890 0006 8C01      		movw r16,r24
+ 891               	.LVL77:
+ 178:Arduino-usbserial.c **** 	 uint8_t ConfigMask = 0;
+ 179:Arduino-usbserial.c ****  
+ 180:Arduino-usbserial.c **** 	 switch (CDCInterfaceInfo->State.LineEncoding.ParityType)
+ 892               		.loc 3 180 0
+ 893 0008 FC01      		movw r30,r24
+ 894 000a 8489      		ldd r24,Z+20
+ 895               	.LVL78:
+ 896 000c 8130      		cpi r24,lo8(1)
+ 897 000e 01F0      		breq .L50
+ 898 0010 8230      		cpi r24,lo8(2)
+ 899 0012 01F4      		brne .L63
+ 900               	.LVL79:
+ 181:Arduino-usbserial.c **** 	 {
+ 182:Arduino-usbserial.c **** 		 case CDC_PARITY_Odd:
+ 183:Arduino-usbserial.c **** 			 ConfigMask = ((1 << UPM11) | (1 << UPM10));		
+ 184:Arduino-usbserial.c **** 			 break;
+ 185:Arduino-usbserial.c **** 		 case CDC_PARITY_Even:
+ 186:Arduino-usbserial.c **** 			 ConfigMask = (1 << UPM11);		
+ 901               		.loc 3 186 0
+ 902 0014 C0E2      		ldi r28,lo8(32)
+ 187:Arduino-usbserial.c **** 			 break;
+ 903               		.loc 3 187 0
+ 904 0016 00C0      		rjmp .L49
+ 905               	.LVL80:
+ 906               	.L50:
+ 183:Arduino-usbserial.c **** 			 break;
+ 907               		.loc 3 183 0
+ 908 0018 C0E3      		ldi r28,lo8(48)
+ 909 001a 00C0      		rjmp .L49
+ 910               	.L63:
+ 178:Arduino-usbserial.c ****  
+ 911               		.loc 3 178 0
+ 912 001c C0E0      		ldi r28,0
+ 913               	.LVL81:
+ 914               	.L49:
+ 188:Arduino-usbserial.c **** 	 }
+ 189:Arduino-usbserial.c ****  
+ 190:Arduino-usbserial.c **** 	 if (CDCInterfaceInfo->State.LineEncoding.CharFormat == CDC_LINEENCODING_TwoStopBits)
+ 915               		.loc 3 190 0
+ 916 001e F801      		movw r30,r16
+ 917 0020 8389      		ldd r24,Z+19
+ 918 0022 8230      		cpi r24,lo8(2)
+ 919 0024 01F4      		brne .L52
+ 191:Arduino-usbserial.c **** 	   ConfigMask |= (1 << USBS1);
+ 920               		.loc 3 191 0
+ 921 0026 C860      		ori r28,lo8(8)
+ 922               	.LVL82:
+ 923               	.L52:
+ 192:Arduino-usbserial.c ****  
+ 193:Arduino-usbserial.c **** 	 switch (CDCInterfaceInfo->State.LineEncoding.DataBits)
+ 924               		.loc 3 193 0
+ 925 0028 F801      		movw r30,r16
+ 926 002a 8589      		ldd r24,Z+21
+ 927 002c 8730      		cpi r24,lo8(7)
+ 928 002e 01F0      		breq .L54
+ 929 0030 8830      		cpi r24,lo8(8)
+ 930 0032 01F0      		breq .L55
+ 931 0034 8630      		cpi r24,lo8(6)
+ 932 0036 01F4      		brne .L53
+ 194:Arduino-usbserial.c **** 	 {
+ 195:Arduino-usbserial.c **** 		 case 6:
+ 196:Arduino-usbserial.c **** 			 ConfigMask |= (1 << UCSZ10);
+ 933               		.loc 3 196 0
+ 934 0038 C260      		ori r28,lo8(2)
+ 935               	.LVL83:
+ 197:Arduino-usbserial.c **** 			 break;
+ 936               		.loc 3 197 0
+ 937 003a 00C0      		rjmp .L53
+ 938               	.L54:
+ 198:Arduino-usbserial.c **** 		 case 7:
+ 199:Arduino-usbserial.c **** 			 ConfigMask |= (1 << UCSZ11);
+ 939               		.loc 3 199 0
+ 940 003c C460      		ori r28,lo8(4)
+ 941               	.LVL84:
+ 200:Arduino-usbserial.c **** 			 break;
+ 942               		.loc 3 200 0
+ 943 003e 00C0      		rjmp .L53
+ 944               	.L55:
+ 201:Arduino-usbserial.c **** 		 case 8:
+ 202:Arduino-usbserial.c **** 			 ConfigMask |= ((1 << UCSZ11) | (1 << UCSZ10));
+ 945               		.loc 3 202 0
+ 946 0040 C660      		ori r28,lo8(6)
+ 947               	.LVL85:
+ 948               	.L53:
+ 203:Arduino-usbserial.c **** 			 break;
+ 204:Arduino-usbserial.c **** 	 }
+ 205:Arduino-usbserial.c ****  
+ 206:Arduino-usbserial.c **** 	 /* Must turn off USART before reconfiguring it, otherwise incorrect operation may occur */
+ 207:Arduino-usbserial.c **** 	 UCSR1B = 0;
+ 949               		.loc 3 207 0
+ 950 0042 1092 C900 		sts 201,__zero_reg__
+ 208:Arduino-usbserial.c **** 	 UCSR1A = 0;
+ 951               		.loc 3 208 0
+ 952 0046 1092 C800 		sts 200,__zero_reg__
+ 209:Arduino-usbserial.c **** 	 UCSR1C = 0;
+ 953               		.loc 3 209 0
+ 954 004a 1092 CA00 		sts 202,__zero_reg__
+ 210:Arduino-usbserial.c ****  
+ 211:Arduino-usbserial.c **** 	 /* Special case 57600 baud for compatibility with the ATmega328 bootloader. */	
+ 212:Arduino-usbserial.c **** 	 UBRR1  = (CDCInterfaceInfo->State.LineEncoding.BaudRateBPS == 57600)
+ 955               		.loc 3 212 0
+ 956 004e F801      		movw r30,r16
+ 957 0050 2785      		ldd r18,Z+15
+ 958 0052 3089      		ldd r19,Z+16
+ 959 0054 4189      		ldd r20,Z+17
+ 960 0056 5289      		ldd r21,Z+18
+ 961 0058 2115      		cp r18,__zero_reg__
+ 962 005a F1EE      		ldi r31,-31
+ 963 005c 3F07      		cpc r19,r31
+ 964 005e 4105      		cpc r20,__zero_reg__
+ 965 0060 5105      		cpc r21,__zero_reg__
+ 966 0062 01F0      		breq .L60
+ 967               		.loc 3 212 0 is_stmt 0 discriminator 2
+ 968 0064 DA01      		movw r26,r20
+ 969 0066 C901      		movw r24,r18
+ 970 0068 B695      		lsr r27
+ 971 006a A795      		ror r26
+ 972 006c 9795      		ror r25
+ 973 006e 8795      		ror r24
+ 974 0070 BC01      		movw r22,r24
+ 975 0072 CD01      		movw r24,r26
+ 976 0074 6058      		subi r22,-128
+ 977 0076 7B47      		sbci r23,123
+ 978 0078 814E      		sbci r24,-31
+ 979 007a 9F4F      		sbci r25,-1
+ 980 007c 0E94 0000 		call __udivmodsi4
+ 981 0080 2150      		subi r18,1
+ 982 0082 3109      		sbc r19,__zero_reg__
+ 983 0084 00C0      		rjmp .L57
+ 984               	.L60:
+ 985               		.loc 3 212 0
+ 986 0086 20E1      		ldi r18,lo8(16)
+ 987 0088 30E0      		ldi r19,0
+ 988               	.L57:
+ 989               		.loc 3 212 0 discriminator 4
+ 990 008a 3093 CD00 		sts 204+1,r19
+ 991 008e 2093 CC00 		sts 204,r18
+ 213:Arduino-usbserial.c **** 			  ? SERIAL_UBBRVAL(CDCInterfaceInfo->State.LineEncoding.BaudRateBPS)
+ 214:Arduino-usbserial.c **** 			  : SERIAL_2X_UBBRVAL(CDCInterfaceInfo->State.LineEncoding.BaudRateBPS);	
+ 215:Arduino-usbserial.c ****  
+ 216:Arduino-usbserial.c **** 	 UCSR1C = ConfigMask;
+ 992               		.loc 3 216 0 is_stmt 1 discriminator 4
+ 993 0092 C093 CA00 		sts 202,r28
+ 217:Arduino-usbserial.c **** 	 UCSR1A = (CDCInterfaceInfo->State.LineEncoding.BaudRateBPS == 57600) ? 0 : (1 << U2X1);
+ 994               		.loc 3 217 0 discriminator 4
+ 995 0096 F801      		movw r30,r16
+ 996 0098 8785      		ldd r24,Z+15
+ 997 009a 9089      		ldd r25,Z+16
+ 998 009c A189      		ldd r26,Z+17
+ 999 009e B289      		ldd r27,Z+18
+ 1000 00a0 8115      		cp r24,__zero_reg__
+ 1001 00a2 914E      		sbci r25,-31
+ 1002 00a4 A105      		cpc r26,__zero_reg__
+ 1003 00a6 B105      		cpc r27,__zero_reg__
+ 1004 00a8 01F0      		breq .L61
+ 1005               		.loc 3 217 0 is_stmt 0
+ 1006 00aa 82E0      		ldi r24,lo8(2)
+ 1007 00ac 00C0      		rjmp .L58
+ 1008               	.L61:
+ 1009 00ae 80E0      		ldi r24,0
+ 1010               	.L58:
+ 1011               		.loc 3 217 0 discriminator 4
+ 1012 00b0 8093 C800 		sts 200,r24
+ 218:Arduino-usbserial.c **** 	 UCSR1B = ((1 << RXCIE1) | (1 << TXEN1) | (1 << RXEN1));
+ 1013               		.loc 3 218 0 is_stmt 1 discriminator 4
+ 1014 00b4 88E9      		ldi r24,lo8(-104)
+ 1015 00b6 8093 C900 		sts 201,r24
+ 1016               	/* epilogue start */
+ 219:Arduino-usbserial.c ****  }
+ 1017               		.loc 3 219 0 discriminator 4
+ 1018 00ba CF91      		pop r28
+ 1019               	.LVL86:
+ 1020 00bc 1F91      		pop r17
+ 1021 00be 0F91      		pop r16
+ 1022               	.LVL87:
+ 1023 00c0 0895      		ret
+ 1024               		.cfi_endproc
+ 1025               	.LFE94:
+ 1027               		.section	.text.__vector_23,"ax",@progbits
+ 1028               	.global	__vector_23
+ 1030               	__vector_23:
+ 1031               	.LFB95:
+ 220:Arduino-usbserial.c ****  
+ 221:Arduino-usbserial.c ****  /** ISR to manage the reception of data from the serial port, placing received bytes into a circul
+ 222:Arduino-usbserial.c ****   *  for later transmission to the host.
+ 223:Arduino-usbserial.c ****   */
+ 224:Arduino-usbserial.c ****  ISR(USART1_RX_vect, ISR_BLOCK)
+ 225:Arduino-usbserial.c ****  {
+ 1032               		.loc 3 225 0
+ 1033               		.cfi_startproc
+ 1034 0000 1F92      		push r1
+ 1035               	.LCFI12:
+ 1036               		.cfi_def_cfa_offset 3
+ 1037               		.cfi_offset 1, -2
+ 1038 0002 0F92      		push r0
+ 1039               	.LCFI13:
+ 1040               		.cfi_def_cfa_offset 4
+ 1041               		.cfi_offset 0, -3
+ 1042 0004 0FB6      		in r0,__SREG__
+ 1043 0006 0F92      		push r0
+ 1044 0008 1124      		clr __zero_reg__
+ 1045 000a 2F93      		push r18
+ 1046               	.LCFI14:
+ 1047               		.cfi_def_cfa_offset 5
+ 1048               		.cfi_offset 18, -4
+ 1049 000c 3F93      		push r19
+ 1050               	.LCFI15:
+ 1051               		.cfi_def_cfa_offset 6
+ 1052               		.cfi_offset 19, -5
+ 1053 000e 4F93      		push r20
+ 1054               	.LCFI16:
+ 1055               		.cfi_def_cfa_offset 7
+ 1056               		.cfi_offset 20, -6
+ 1057 0010 5F93      		push r21
+ 1058               	.LCFI17:
+ 1059               		.cfi_def_cfa_offset 8
+ 1060               		.cfi_offset 21, -7
+ 1061 0012 6F93      		push r22
+ 1062               	.LCFI18:
+ 1063               		.cfi_def_cfa_offset 9
+ 1064               		.cfi_offset 22, -8
+ 1065 0014 7F93      		push r23
+ 1066               	.LCFI19:
+ 1067               		.cfi_def_cfa_offset 10
+ 1068               		.cfi_offset 23, -9
+ 1069 0016 8F93      		push r24
+ 1070               	.LCFI20:
+ 1071               		.cfi_def_cfa_offset 11
+ 1072               		.cfi_offset 24, -10
+ 1073 0018 9F93      		push r25
+ 1074               	.LCFI21:
+ 1075               		.cfi_def_cfa_offset 12
+ 1076               		.cfi_offset 25, -11
+ 1077 001a AF93      		push r26
+ 1078               	.LCFI22:
+ 1079               		.cfi_def_cfa_offset 13
+ 1080               		.cfi_offset 26, -12
+ 1081 001c BF93      		push r27
+ 1082               	.LCFI23:
+ 1083               		.cfi_def_cfa_offset 14
+ 1084               		.cfi_offset 27, -13
+ 1085 001e EF93      		push r30
+ 1086               	.LCFI24:
+ 1087               		.cfi_def_cfa_offset 15
+ 1088               		.cfi_offset 30, -14
+ 1089 0020 FF93      		push r31
+ 1090               	.LCFI25:
+ 1091               		.cfi_def_cfa_offset 16
+ 1092               		.cfi_offset 31, -15
+ 1093               	/* prologue: Signal */
+ 1094               	/* frame size = 0 */
+ 1095               	/* stack size = 15 */
+ 1096               	.L__stack_usage = 15
+ 226:Arduino-usbserial.c **** 	 uint8_t ReceivedByte = UDR1;
+ 1097               		.loc 3 226 0
+ 1098 0022 6091 CE00 		lds r22,206
+ 1099               	.LVL88:
+ 227:Arduino-usbserial.c ****  
+ 228:Arduino-usbserial.c **** 	 if (USB_DeviceState == DEVICE_STATE_Configured)
+ 1100               		.loc 3 228 0
+ 1101 0026 8EB3      		in r24,0x1e
+ 1102 0028 8430      		cpi r24,lo8(4)
+ 1103 002a 01F4      		brne .L64
+ 229:Arduino-usbserial.c **** 	   RingBuffer_Insert(&USARTtoUSB_Buffer, ReceivedByte);
+ 1104               		.loc 3 229 0
+ 1105 002c 80E0      		ldi r24,lo8(USARTtoUSB_Buffer)
+ 1106 002e 90E0      		ldi r25,hi8(USARTtoUSB_Buffer)
+ 1107 0030 0E94 0000 		call RingBuffer_Insert
+ 1108               	.LVL89:
+ 1109               	.L64:
+ 1110               	/* epilogue start */
+ 230:Arduino-usbserial.c ****  }
+ 1111               		.loc 3 230 0
+ 1112 0034 FF91      		pop r31
+ 1113 0036 EF91      		pop r30
+ 1114 0038 BF91      		pop r27
+ 1115 003a AF91      		pop r26
+ 1116 003c 9F91      		pop r25
+ 1117 003e 8F91      		pop r24
+ 1118 0040 7F91      		pop r23
+ 1119 0042 6F91      		pop r22
+ 1120 0044 5F91      		pop r21
+ 1121 0046 4F91      		pop r20
+ 1122 0048 3F91      		pop r19
+ 1123 004a 2F91      		pop r18
+ 1124 004c 0F90      		pop r0
+ 1125 004e 0FBE      		out __SREG__,r0
+ 1126 0050 0F90      		pop r0
+ 1127 0052 1F90      		pop r1
+ 1128 0054 1895      		reti
+ 1129               		.cfi_endproc
+ 1130               	.LFE95:
+ 1132               		.section	.text.EVENT_CDC_Device_ControLineStateChanged,"ax",@progbits
+ 1133               	.global	EVENT_CDC_Device_ControLineStateChanged
+ 1135               	EVENT_CDC_Device_ControLineStateChanged:
+ 1136               	.LFB96:
+ 231:Arduino-usbserial.c ****  
+ 232:Arduino-usbserial.c ****  /** Event handler for the CDC Class driver Host-to-Device Line Encoding Changed event.
+ 233:Arduino-usbserial.c ****   *
+ 234:Arduino-usbserial.c ****   *  \param[in] CDCInterfaceInfo  Pointer to the CDC class interface configuration structure being 
+ 235:Arduino-usbserial.c ****   */
+ 236:Arduino-usbserial.c ****  void EVENT_CDC_Device_ControLineStateChanged(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
+ 237:Arduino-usbserial.c ****  {
+ 1137               		.loc 3 237 0
+ 1138               		.cfi_startproc
+ 1139               	.LVL90:
+ 1140               	/* prologue: function */
+ 1141               	/* frame size = 0 */
+ 1142               	/* stack size = 0 */
+ 1143               	.L__stack_usage = 0
+ 238:Arduino-usbserial.c **** 	 bool CurrentDTRState = (CDCInterfaceInfo->State.ControlLineStates.HostToDevice & CDC_CONTROL_LINE
+ 239:Arduino-usbserial.c ****  
+ 240:Arduino-usbserial.c **** 	 if (CurrentDTRState)
+ 1144               		.loc 3 240 0
+ 1145 0000 FC01      		movw r30,r24
+ 1146 0002 8585      		ldd r24,Z+13
+ 1147               	.LVL91:
+ 1148 0004 80FF      		sbrs r24,0
+ 1149 0006 00C0      		rjmp .L67
+ 241:Arduino-usbserial.c **** 	   AVR_RESET_LINE_PORT &= ~AVR_RESET_LINE_MASK;
+ 1150               		.loc 3 241 0
+ 1151 0008 5F98      		cbi 0xb,7
+ 1152 000a 0895      		ret
+ 1153               	.L67:
+ 242:Arduino-usbserial.c **** 	 else
+ 243:Arduino-usbserial.c **** 	   AVR_RESET_LINE_PORT |= AVR_RESET_LINE_MASK;
+ 1154               		.loc 3 243 0
+ 1155 000c 5F9A      		sbi 0xb,7
+ 1156 000e 0895      		ret
+ 1157               		.cfi_endproc
+ 1158               	.LFE96:
+ 1160               	.global	VirtualSerial_CDC_Interface
+ 1161               		.data
+ 1164               	VirtualSerial_CDC_Interface:
+ 1165 0000 00        		.byte	0
+ 1166 0001 03        		.byte	3
+ 1167 0002 4000      		.word	64
+ 1168 0004 00        		.byte	0
+ 1169 0005 04        		.byte	4
+ 1170 0006 4000      		.word	64
+ 1171 0008 00        		.byte	0
+ 1172 0009 02        		.byte	2
+ 1173 000a 0800      		.word	8
+ 1174 000c 00        		.byte	0
+ 1175 000d 0000 0000 		.zero	9
+ 1175      0000 0000 
+ 1175      00
+ 1176               		.comm	PulseMSRemaining,3,1
+ 1177               		.comm	USARTtoUSB_Buffer,135,1
+ 1178               		.comm	USBtoUSART_Buffer,135,1
+ 1179               		.text
+ 1180               	.Letext0:
+ 1181               		.file 7 "/usr/lib/avr/include/stdint.h"
+ 1182               		.file 8 "../../LUFA/Drivers/USB/HighLevel/../LowLevel/Device.h"
+ 1183               		.file 9 "../../LUFA/Drivers/USB/Class/Device/../Common/CDC.h"
+ 1184               		.file 10 "../../LUFA/Drivers/USB/Class/Device/CDC.h"
+ 1185               		.file 11 "../../LUFA/Drivers/USB/HighLevel/../LowLevel/USBController.h"
+ 1186               		.file 12 "../../LUFA/Drivers/USB/HighLevel/USBTask.h"
+DEFINED SYMBOLS
+                            *ABS*:0000000000000000 Arduino-usbserial.c
+     /tmp/ccFlcwJ3.s:2      *ABS*:000000000000003e __SP_H__
+     /tmp/ccFlcwJ3.s:3      *ABS*:000000000000003d __SP_L__
+     /tmp/ccFlcwJ3.s:4      *ABS*:000000000000003f __SREG__
+     /tmp/ccFlcwJ3.s:5      *ABS*:0000000000000000 __tmp_reg__
+     /tmp/ccFlcwJ3.s:6      *ABS*:0000000000000001 __zero_reg__
+     /tmp/ccFlcwJ3.s:12     .text.RingBuffer_Insert_Unmodified:0000000000000000 RingBuffer_Insert_Unmodified
+     /tmp/ccFlcwJ3.s:86     .text.RingBuffer_Remove:0000000000000000 RingBuffer_Remove
+     /tmp/ccFlcwJ3.s:175    .text.RingBuffer_Insert:0000000000000000 RingBuffer_Insert
+     /tmp/ccFlcwJ3.s:404    .text.SetupHardware:0000000000000000 SetupHardware
+     /tmp/ccFlcwJ3.s:490    .text.startup.main:0000000000000000 main
+                            *COM*:0000000000000087 USBtoUSART_Buffer
+                            *COM*:0000000000000087 USARTtoUSB_Buffer
+     /tmp/ccFlcwJ3.s:1164   .data:0000000000000000 VirtualSerial_CDC_Interface
+                            *COM*:0000000000000003 PulseMSRemaining
+     /tmp/ccFlcwJ3.s:831    .text.EVENT_USB_Device_ConfigurationChanged:0000000000000000 EVENT_USB_Device_ConfigurationChanged
+     /tmp/ccFlcwJ3.s:850    .text.EVENT_USB_Device_UnhandledControlRequest:0000000000000000 EVENT_USB_Device_UnhandledControlRequest
+     /tmp/ccFlcwJ3.s:869    .text.EVENT_CDC_Device_LineEncodingChanged:0000000000000000 EVENT_CDC_Device_LineEncodingChanged
+     /tmp/ccFlcwJ3.s:1030   .text.__vector_23:0000000000000000 __vector_23
+     /tmp/ccFlcwJ3.s:1135   .text.EVENT_CDC_Device_ControLineStateChanged:0000000000000000 EVENT_CDC_Device_ControLineStateChanged
+
+UNDEFINED SYMBOLS
+USB_Init
+CDC_Device_ReceiveByte
+CDC_Device_SendByte
+CDC_Device_USBTask
+USB_USBTask
+CDC_Device_ConfigureEndpoints
+CDC_Device_ProcessControlRequest
+__udivmodsi4
+__do_copy_data
+__do_clear_bss
