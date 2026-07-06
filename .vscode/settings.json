@@ -1,0 +1,13 @@
+{
+    "github.copilot.enable": {
+        "*": false,
+        "plaintext": false,
+        "markdown": false,
+        "scminput": false,
+        "cpp": false,
+        "haskell": false
+    },
+    "files.associations": {
+        "arduino-usbserial.h": "c"
+    }
+}
