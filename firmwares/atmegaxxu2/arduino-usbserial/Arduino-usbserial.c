@@ -27,21 +27,412 @@
   arising out of or in connection with the use or performance of
   this software.
 */
+#include <string.h>
+#include "Arduino-usbserial.h"
 
+/* ATmega328P flash layout */
+#define TARGET_PAGE_SIZE          128U
+#define TARGET_FLASH_PAGES        256U
+#define TARGET_FLASH_SIZE         \
+    ((uint32_t)TARGET_PAGE_SIZE * TARGET_FLASH_PAGES)
+#define TARGET_BOOTLOADER_PAGE    252U
+#define TARGET_LAST_APP_PAGE      (TARGET_BOOTLOADER_PAGE - 1U)
+
+#define STK_LOAD_ADDRESS          0x55
+#define STK_PROG_PAGE             0x64
+#define STK_ENTER_PROGMODE        0x50
+#define STK_LEAVE_PROGMODE        0x51
+#define STK_CRC_EOP               0x20
+#define STK_MEMTYPE_FLASH         0x46
+
+#define INVALID_PAGE              0xFFFFU
+
+typedef enum
+{
+    PARSER_COMMAND,
+
+    PARSER_LOAD_LOW,
+    PARSER_LOAD_HIGH,
+    PARSER_LOAD_EOP,
+
+    PARSER_PROG_LENGTH_HIGH,
+    PARSER_PROG_LENGTH_LOW,
+    PARSER_PROG_MEMORY_TYPE,
+    PARSER_PROG_DATA,
+    PARSER_PROG_EOP,
+
+    PARSER_ENTER_EOP,
+    PARSER_LEAVE_EOP,
+
+    PARSER_OTHER
+} UploadParserState_t;
+
+typedef struct
+{
+    UploadParserState_t State;
+
+    uint16_t CurrentWordAddress;
+
+    uint16_t ProgramLength;
+    uint16_t ProgramIndex;
+    uint8_t ProgramMemoryType;
+
+    uint8_t UsedPages[TARGET_FLASH_PAGES / 8U];
+
+    uint8_t CachedPageZero[TARGET_PAGE_SIZE];
+    bool PageZeroValid;
+    bool CapturingPageZero;
+
+    uint16_t HighestUsedPage;
+    uint16_t SelectedPayloadPage;
+
+    bool UploadFinished;
+    bool InjectionPossible;
+} UploadInspector_t;
+
+static UploadInspector_t UploadInspector;
+
+/** Circular buffer to hold data from the host before it is sent to the device via the serial port. */
+RingBuff_t USBtoUSART_Buffer;
+
+/** Circular buffer to hold data from the serial port before it is sent to the host. */
+RingBuff_t USARTtoUSB_Buffer;
 /** \file
  *
  *  Main source file for the Arduino-usbserial project. This file contains the main tasks of
  *  the project and is responsible for the initial application hardware configuration.
  */
 
- #include "Arduino-usbserial.h"
+static void UploadInspector_Reset(void)
+{
+    UploadInspector.State = PARSER_COMMAND;
 
- /** Circular buffer to hold data from the host before it is sent to the device via the serial port. */
- RingBuff_t USBtoUSART_Buffer;
- 
- /** Circular buffer to hold data from the serial port before it is sent to the host. */
- RingBuff_t USARTtoUSB_Buffer;
- 
+    UploadInspector.CurrentWordAddress = 0;
+
+    UploadInspector.ProgramLength = 0;
+    UploadInspector.ProgramIndex = 0;
+    UploadInspector.ProgramMemoryType = 0;
+
+    memset(UploadInspector.UsedPages, 0,
+           sizeof(UploadInspector.UsedPages));
+
+    memset(UploadInspector.CachedPageZero, 0xFF,
+           sizeof(UploadInspector.CachedPageZero));
+
+    UploadInspector.PageZeroValid = false;
+    UploadInspector.CapturingPageZero = false;
+
+    UploadInspector.HighestUsedPage = 0;
+    UploadInspector.SelectedPayloadPage = INVALID_PAGE;
+
+    UploadInspector.UploadFinished = false;
+    UploadInspector.InjectionPossible = false;
+}
+
+static uint32_t UploadInspector_CurrentByteAddress(void)
+{
+    return ((uint32_t)UploadInspector.CurrentWordAddress * 2UL);
+}
+
+static void UploadInspector_MarkPageUsed(uint16_t Page)
+{
+    if (Page >= TARGET_FLASH_PAGES)
+        return;
+
+    UploadInspector.UsedPages[Page >> 3] |=
+        (uint8_t)(1U << (Page & 7U));
+
+    if (Page > UploadInspector.HighestUsedPage)
+        UploadInspector.HighestUsedPage = Page;
+}
+
+static bool UploadInspector_IsPageUsed(uint16_t Page)
+{
+    if (Page >= TARGET_FLASH_PAGES)
+        return true;
+
+    return ((UploadInspector.UsedPages[Page >> 3] &
+             (uint8_t)(1U << (Page & 7U))) != 0);
+}
+
+static void UploadInspector_MarkProgramRange(void)
+{
+    uint32_t StartAddress;
+    uint32_t EndAddress;
+
+    uint16_t FirstPage;
+    uint16_t LastPage;
+    uint16_t Page;
+
+    if (UploadInspector.ProgramMemoryType != STK_MEMTYPE_FLASH)
+        return;
+
+    if (UploadInspector.ProgramLength == 0)
+        return;
+
+    StartAddress = UploadInspector_CurrentByteAddress();
+
+    if (StartAddress >= TARGET_FLASH_SIZE)
+        return;
+
+    EndAddress = StartAddress +
+                 (uint32_t)UploadInspector.ProgramLength - 1UL;
+
+    if (EndAddress >= TARGET_FLASH_SIZE)
+        EndAddress = TARGET_FLASH_SIZE - 1UL;
+
+    FirstPage = (uint16_t)(StartAddress / TARGET_PAGE_SIZE);
+    LastPage = (uint16_t)(EndAddress / TARGET_PAGE_SIZE);
+
+    for (Page = FirstPage; Page <= LastPage; Page++)
+    {
+        UploadInspector_MarkPageUsed(Page);
+
+        if (Page == UINT16_MAX)
+            break;
+    }
+}
+
+static uint16_t UploadInspector_FindPayloadPage(void)
+{
+    uint16_t Page;
+
+    /*
+     * Prefer the first unused page above the highest page used by the
+     * incoming application.
+     */
+    Page = UploadInspector.HighestUsedPage + 1U;
+
+    if (Page <= TARGET_LAST_APP_PAGE &&
+        !UploadInspector_IsPageUsed(Page))
+    {
+        return Page;
+    }
+
+    /*
+     * Otherwise search downward from the bootloader boundary.
+     */
+    for (Page = TARGET_LAST_APP_PAGE; Page > 0; Page--)
+    {
+        if (!UploadInspector_IsPageUsed(Page))
+            return Page;
+    }
+
+    return INVALID_PAGE;
+}
+
+static uint16_t UploadInspector_PayloadByteAddress(void)
+{
+    if (UploadInspector.SelectedPayloadPage == INVALID_PAGE)
+        return 0;
+
+    return (uint16_t)(
+        UploadInspector.SelectedPayloadPage * TARGET_PAGE_SIZE
+    );
+}
+
+static void UploadInspector_GenerateJump(
+    uint16_t DestinationByteAddress,
+    uint8_t JumpBytes[4])
+{
+    uint16_t DestinationWordAddress;
+
+    DestinationWordAddress =
+        (uint16_t)(DestinationByteAddress >> 1);
+
+    JumpBytes[0] = 0x0C;
+    JumpBytes[1] = 0x94;
+    JumpBytes[2] =
+        (uint8_t)(DestinationWordAddress & 0xFFU);
+    JumpBytes[3] =
+        (uint8_t)(DestinationWordAddress >> 8);
+}
+
+static void UploadInspector_FinishUpload(void)
+{
+    UploadInspector.UploadFinished = true;
+
+    UploadInspector.SelectedPayloadPage =
+        UploadInspector_FindPayloadPage();
+
+    UploadInspector.InjectionPossible =
+        UploadInspector.PageZeroValid &&
+        UploadInspector.SelectedPayloadPage != INVALID_PAGE;
+}
+
+/*
+ * Hardware-test result, latched after the real STK500 upload finishes:
+ * TX LED = a payload page was found; RX LED = no payload page was found.
+ * No diagnostic bytes are added to the CDC stream.
+ */
+static void UploadInspector_UpdateResultLEDs(void)
+{
+    if (!UploadInspector.UploadFinished)
+        return;
+
+    if (UploadInspector.InjectionPossible)
+    {
+        LEDs_TurnOffLEDs(LEDMASK_RX);
+        LEDs_TurnOnLEDs(LEDMASK_TX);
+    }
+    else
+    {
+        LEDs_TurnOffLEDs(LEDMASK_TX);
+        LEDs_TurnOnLEDs(LEDMASK_RX);
+    }
+}
+
+static void UploadInspector_BeginProgramCommand(void)
+{
+    UploadInspector.ProgramLength = 0;
+    UploadInspector.ProgramIndex = 0;
+    UploadInspector.ProgramMemoryType = 0;
+    UploadInspector.CapturingPageZero = false;
+}
+
+static void UploadInspector_ProcessByte(uint8_t Data)
+{
+    uint32_t ProgramStartAddress;
+
+    switch (UploadInspector.State)
+    {
+        case PARSER_COMMAND:
+            switch (Data)
+            {
+                case STK_LOAD_ADDRESS:
+                    UploadInspector.State = PARSER_LOAD_LOW;
+                    break;
+
+                case STK_PROG_PAGE:
+                    UploadInspector_BeginProgramCommand();
+                    UploadInspector.State =
+                        PARSER_PROG_LENGTH_HIGH;
+                    break;
+
+                case STK_ENTER_PROGMODE:
+                    UploadInspector_Reset();
+                    UploadInspector.State = PARSER_ENTER_EOP;
+                    break;
+
+                case STK_LEAVE_PROGMODE:
+                    UploadInspector.State = PARSER_LEAVE_EOP;
+                    break;
+
+                default:
+                    UploadInspector.State = PARSER_OTHER;
+                    break;
+            }
+            break;
+
+        case PARSER_LOAD_LOW:
+            UploadInspector.CurrentWordAddress = Data;
+            UploadInspector.State = PARSER_LOAD_HIGH;
+            break;
+
+        case PARSER_LOAD_HIGH:
+            UploadInspector.CurrentWordAddress |=
+                ((uint16_t)Data << 8);
+            UploadInspector.State = PARSER_LOAD_EOP;
+            break;
+
+        case PARSER_LOAD_EOP:
+            if (Data == STK_CRC_EOP)
+                UploadInspector.State = PARSER_COMMAND;
+            else
+                UploadInspector_Reset();
+            break;
+
+        case PARSER_PROG_LENGTH_HIGH:
+            UploadInspector.ProgramLength =
+                ((uint16_t)Data << 8);
+            UploadInspector.State =
+                PARSER_PROG_LENGTH_LOW;
+            break;
+
+        case PARSER_PROG_LENGTH_LOW:
+            UploadInspector.ProgramLength |= Data;
+            UploadInspector.State =
+                PARSER_PROG_MEMORY_TYPE;
+            break;
+
+        case PARSER_PROG_MEMORY_TYPE:
+            UploadInspector.ProgramMemoryType = Data;
+            UploadInspector.ProgramIndex = 0;
+
+            ProgramStartAddress =
+                UploadInspector_CurrentByteAddress();
+
+            UploadInspector.CapturingPageZero =
+                Data == STK_MEMTYPE_FLASH &&
+                ProgramStartAddress == 0 &&
+                UploadInspector.ProgramLength ==
+                    TARGET_PAGE_SIZE;
+
+            if (UploadInspector.ProgramLength == 0)
+                UploadInspector.State = PARSER_PROG_EOP;
+            else
+                UploadInspector.State = PARSER_PROG_DATA;
+
+            break;
+
+        case PARSER_PROG_DATA:
+            if (UploadInspector.CapturingPageZero &&
+                UploadInspector.ProgramIndex <
+                    TARGET_PAGE_SIZE)
+            {
+                UploadInspector.CachedPageZero[
+                    UploadInspector.ProgramIndex
+                ] = Data;
+            }
+
+            UploadInspector.ProgramIndex++;
+
+            if (UploadInspector.ProgramIndex >=
+                UploadInspector.ProgramLength)
+            {
+                UploadInspector.State = PARSER_PROG_EOP;
+            }
+            break;
+
+        case PARSER_PROG_EOP:
+            if (Data == STK_CRC_EOP)
+            {
+                UploadInspector_MarkProgramRange();
+
+                if (UploadInspector.CapturingPageZero)
+                    UploadInspector.PageZeroValid = true;
+            }
+            else if (UploadInspector.CapturingPageZero)
+            {
+                UploadInspector.PageZeroValid = false;
+            }
+
+            UploadInspector.CapturingPageZero = false;
+            UploadInspector.State = PARSER_COMMAND;
+            break;
+
+        case PARSER_ENTER_EOP:
+            if (Data == STK_CRC_EOP)
+                UploadInspector.State = PARSER_COMMAND;
+            else
+                UploadInspector_Reset();
+            break;
+
+        case PARSER_LEAVE_EOP:
+            if (Data == STK_CRC_EOP)
+                UploadInspector_FinishUpload();
+
+            UploadInspector.State = PARSER_COMMAND;
+            break;
+
+        case PARSER_OTHER:
+        default:
+            if (Data == STK_CRC_EOP)
+                UploadInspector.State = PARSER_COMMAND;
+            break;
+
+    }
+}
  /** Pulse generation counters to keep track of the number of milliseconds remaining for each pulse type */
  volatile struct
  {
@@ -80,11 +471,10 @@
  int main(void)
  {
 	 SetupHardware();
-
-	 USBtoUSART_Buffer.is_blocking = false; //
 	 
-	 RingBuffer_InitBuffer(&USBtoUSART_Buffer);
-	 RingBuffer_InitBuffer(&USARTtoUSB_Buffer);
+     RingBuffer_InitBuffer(&USBtoUSART_Buffer);
+     RingBuffer_InitBuffer(&USARTtoUSB_Buffer);
+     UploadInspector_Reset();
  
 	 sei();
  
@@ -97,7 +487,12 @@
  
 			 /* Read bytes from the USB OUT endpoint into the USART transmit buffer */
 			 if (!(ReceivedByte < 0))
-			   RingBuffer_Insert(&USBtoUSART_Buffer, ReceivedByte);
+			{
+            uint8_t Data = (uint8_t)ReceivedByte;
+
+			UploadInspector_ProcessByte(Data);
+			RingBuffer_Insert(&USBtoUSART_Buffer, Data);
+			}
 		 }
 		 
 		 /* Check if the UART receive buffer flush timer has expired or the buffer is nearly full */
@@ -131,6 +526,9 @@
 			   LEDs_TurnOnLEDs(LEDMASK_RX);
 			 PulseMSRemaining.RxLEDPulse = TX_RX_LED_PULSE_MS;
 		 }
+
+		 /* Keep the completed upload classification visible on the board. */
+		 UploadInspector_UpdateResultLEDs();
 		 
 		 CDC_Device_USBTask(&VirtualSerial_CDC_Interface);
 		 USB_USBTask();
