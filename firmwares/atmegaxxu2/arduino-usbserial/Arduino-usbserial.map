@@ -635,7 +635,7 @@ END GROUP
 .rela.plt
  *(.rela.plt)
 
-.text           0x0000000000000000     0x177a
+.text           0x0000000000000000     0x17ea
  *(.vectors)
  .vectors       0x0000000000000000       0x74 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/crtatmega16u2.o
                 0x0000000000000000                __vectors
@@ -733,138 +733,138 @@ END GROUP
  .text.RingBuffer_Insert_Unmodified
                 0x0000000000000168       0x3e Arduino-usbserial.o
  .text.HandleHostToTarget.constprop.5
-                0x00000000000001a6      0x2c6 Arduino-usbserial.o
+                0x00000000000001a6      0x310 Arduino-usbserial.o
  .text.SetupHardware
-                0x000000000000046c       0x54 Arduino-usbserial.o
-                0x000000000000046c                SetupHardware
+                0x00000000000004b6       0x54 Arduino-usbserial.o
+                0x00000000000004b6                SetupHardware
  .text.startup.main
-                0x00000000000004c0      0x154 Arduino-usbserial.o
-                0x00000000000004c0                main
+                0x000000000000050a      0x15c Arduino-usbserial.o
+                0x000000000000050a                main
  .text.EVENT_USB_Device_ConfigurationChanged
-                0x0000000000000614        0x6 Arduino-usbserial.o
-                0x0000000000000614                EVENT_USB_Device_ConfigurationChanged
+                0x0000000000000666        0x6 Arduino-usbserial.o
+                0x0000000000000666                EVENT_USB_Device_ConfigurationChanged
  .text.EVENT_USB_Device_UnhandledControlRequest
-                0x000000000000061a        0x6 Arduino-usbserial.o
-                0x000000000000061a                EVENT_USB_Device_UnhandledControlRequest
+                0x000000000000066c        0x6 Arduino-usbserial.o
+                0x000000000000066c                EVENT_USB_Device_UnhandledControlRequest
  .text.EVENT_CDC_Device_LineEncodingChanged
-                0x0000000000000620       0xb8 Arduino-usbserial.o
-                0x0000000000000620                EVENT_CDC_Device_LineEncodingChanged
+                0x0000000000000672       0xb8 Arduino-usbserial.o
+                0x0000000000000672                EVENT_CDC_Device_LineEncodingChanged
  .text.__vector_23
-                0x00000000000006d8      0x1e4 Arduino-usbserial.o
-                0x00000000000006d8                __vector_23
+                0x000000000000072a      0x202 Arduino-usbserial.o
+                0x000000000000072a                __vector_23
  .text.EVENT_CDC_Device_ControLineStateChanged
-                0x00000000000008bc       0x10 Arduino-usbserial.o
-                0x00000000000008bc                EVENT_CDC_Device_ControLineStateChanged
+                0x000000000000092c       0x10 Arduino-usbserial.o
+                0x000000000000092c                EVENT_CDC_Device_ControLineStateChanged
  .text.CALLBACK_USB_GetDescriptor
-                0x00000000000008cc       0x60 Descriptors.o
-                0x00000000000008cc                CALLBACK_USB_GetDescriptor
+                0x000000000000093c       0x60 Descriptors.o
+                0x000000000000093c                CALLBACK_USB_GetDescriptor
  .text.Endpoint_BytesToEPSizeMaskDynamic
-                0x000000000000092c       0x1c ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x000000000000092c                Endpoint_BytesToEPSizeMaskDynamic
+                0x000000000000099c       0x1c ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x000000000000099c                Endpoint_BytesToEPSizeMaskDynamic
  .text.Endpoint_ConfigureEndpoint_Prv
-                0x0000000000000948       0x26 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x0000000000000948                Endpoint_ConfigureEndpoint_Prv
+                0x00000000000009b8       0x26 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x00000000000009b8                Endpoint_ConfigureEndpoint_Prv
  .text.Endpoint_ClearEndpoints
-                0x000000000000096e       0x28 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x000000000000096e                Endpoint_ClearEndpoints
+                0x00000000000009de       0x28 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x00000000000009de                Endpoint_ClearEndpoints
  .text.Endpoint_ClearStatusStage
-                0x0000000000000996       0x3a ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x0000000000000996                Endpoint_ClearStatusStage
+                0x0000000000000a06       0x3a ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x0000000000000a06                Endpoint_ClearStatusStage
  .text.Endpoint_WaitUntilReady
-                0x00000000000009d0       0x58 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x00000000000009d0                Endpoint_WaitUntilReady
+                0x0000000000000a40       0x58 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x0000000000000a40                Endpoint_WaitUntilReady
  .text.Endpoint_Write_Control_Stream_LE
-                0x0000000000000a28       0xaa ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x0000000000000a28                Endpoint_Write_Control_Stream_LE
+                0x0000000000000a98       0xaa ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x0000000000000a98                Endpoint_Write_Control_Stream_LE
  .text.Endpoint_Write_Control_PStream_LE
-                0x0000000000000ad2       0xac ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x0000000000000ad2                Endpoint_Write_Control_PStream_LE
+                0x0000000000000b42       0xac ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x0000000000000b42                Endpoint_Write_Control_PStream_LE
  .text.Endpoint_Read_Control_Stream_LE
-                0x0000000000000b7e       0x76 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
-                0x0000000000000b7e                Endpoint_Read_Control_Stream_LE
+                0x0000000000000bee       0x76 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+                0x0000000000000bee                Endpoint_Read_Control_Stream_LE
  .text.USB_ResetInterface
-                0x0000000000000bf4       0x7c ../../LUFA/Drivers/USB/LowLevel/USBController.o
-                0x0000000000000bf4                USB_ResetInterface
+                0x0000000000000c64       0x7c ../../LUFA/Drivers/USB/LowLevel/USBController.o
+                0x0000000000000c64                USB_ResetInterface
  .text.USB_Init
-                0x0000000000000c70        0xa ../../LUFA/Drivers/USB/LowLevel/USBController.o
-                0x0000000000000c70                USB_Init
+                0x0000000000000ce0        0xa ../../LUFA/Drivers/USB/LowLevel/USBController.o
+                0x0000000000000ce0                USB_Init
  .text.USB_INT_DisableAllInterrupts
-                0x0000000000000c7a        0x6 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
-                0x0000000000000c7a                USB_INT_DisableAllInterrupts
+                0x0000000000000cea        0x6 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+                0x0000000000000cea                USB_INT_DisableAllInterrupts
  .text.USB_INT_ClearAllInterrupts
-                0x0000000000000c80        0x6 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
-                0x0000000000000c80                USB_INT_ClearAllInterrupts
+                0x0000000000000cf0        0x6 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+                0x0000000000000cf0                USB_INT_ClearAllInterrupts
  .text.__vector_11
-                0x0000000000000c86      0x14e ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
-                0x0000000000000c86                __vector_11
+                0x0000000000000cf6      0x14e ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+                0x0000000000000cf6                __vector_11
  .text.__vector_12
-                0x0000000000000dd4       0x82 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
-                0x0000000000000dd4                __vector_12
+                0x0000000000000e44       0x82 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+                0x0000000000000e44                __vector_12
  .text.USB_Device_ProcessControlRequest
-                0x0000000000000e56      0x27e ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
-                0x0000000000000e56                USB_Device_ProcessControlRequest
+                0x0000000000000ec6      0x27e ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
+                0x0000000000000ec6                USB_Device_ProcessControlRequest
  .text.USB_Event_Stub
-                0x00000000000010d4        0x2 ../../LUFA/Drivers/USB/HighLevel/Events.o
-                0x00000000000010d4                EVENT_USB_Device_Connect
-                0x00000000000010d4                EVENT_USB_Device_WakeUp
-                0x00000000000010d4                USB_Event_Stub
-                0x00000000000010d4                EVENT_USB_Device_Suspend
-                0x00000000000010d4                EVENT_USB_Device_StartOfFrame
-                0x00000000000010d4                EVENT_USB_Device_Disconnect
-                0x00000000000010d4                EVENT_USB_Device_Reset
+                0x0000000000001144        0x2 ../../LUFA/Drivers/USB/HighLevel/Events.o
+                0x0000000000001144                EVENT_USB_Device_Connect
+                0x0000000000001144                EVENT_USB_Device_WakeUp
+                0x0000000000001144                USB_Event_Stub
+                0x0000000000001144                EVENT_USB_Device_Suspend
+                0x0000000000001144                EVENT_USB_Device_StartOfFrame
+                0x0000000000001144                EVENT_USB_Device_Disconnect
+                0x0000000000001144                EVENT_USB_Device_Reset
  .text.USB_USBTask
-                0x00000000000010d6       0x22 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
-                0x00000000000010d6                USB_USBTask
+                0x0000000000001146       0x22 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
+                0x0000000000001146                USB_USBTask
  .text.CDC_Device_Event_Stub
-                0x00000000000010f8        0x2 ../../LUFA/Drivers/USB/Class/Device/CDC.o
-                0x00000000000010f8                EVENT_CDC_Device_BreakSent
-                0x00000000000010f8                CDC_Device_Event_Stub
+                0x0000000000001168        0x2 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+                0x0000000000001168                EVENT_CDC_Device_BreakSent
+                0x0000000000001168                CDC_Device_Event_Stub
  .text.CDC_Device_ProcessControlRequest
-                0x00000000000010fa       0xcc ../../LUFA/Drivers/USB/Class/Device/CDC.o
-                0x00000000000010fa                CDC_Device_ProcessControlRequest
+                0x000000000000116a       0xcc ../../LUFA/Drivers/USB/Class/Device/CDC.o
+                0x000000000000116a                CDC_Device_ProcessControlRequest
  .text.CDC_Device_ConfigureEndpoints
-                0x00000000000011c6       0x88 ../../LUFA/Drivers/USB/Class/Device/CDC.o
-                0x00000000000011c6                CDC_Device_ConfigureEndpoints
+                0x0000000000001236       0x88 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+                0x0000000000001236                CDC_Device_ConfigureEndpoints
  .text.CDC_Device_SendByte
-                0x000000000000124e       0x52 ../../LUFA/Drivers/USB/Class/Device/CDC.o
-                0x000000000000124e                CDC_Device_SendByte
+                0x00000000000012be       0x52 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+                0x00000000000012be                CDC_Device_SendByte
  .text.CDC_Device_Flush
-                0x00000000000012a0       0x52 ../../LUFA/Drivers/USB/Class/Device/CDC.o
-                0x00000000000012a0                CDC_Device_Flush
+                0x0000000000001310       0x52 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+                0x0000000000001310                CDC_Device_Flush
  .text.CDC_Device_USBTask
-                0x00000000000012f2       0x1c ../../LUFA/Drivers/USB/Class/Device/CDC.o
-                0x00000000000012f2                CDC_Device_USBTask
+                0x0000000000001362       0x1c ../../LUFA/Drivers/USB/Class/Device/CDC.o
+                0x0000000000001362                CDC_Device_USBTask
  .text.CDC_Device_ReceiveByte
-                0x000000000000130e       0x54 ../../LUFA/Drivers/USB/Class/Device/CDC.o
-                0x000000000000130e                CDC_Device_ReceiveByte
+                0x000000000000137e       0x54 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+                0x000000000000137e                CDC_Device_ReceiveByte
  .text.avr-libc
-                0x0000000000001362      0x220 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libprintf_min.a(vfprintf_min.o)
-                0x0000000000001362                vfprintf
+                0x00000000000013d2      0x220 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libprintf_min.a(vfprintf_min.o)
+                0x00000000000013d2                vfprintf
  .text.libgcc.div
-                0x0000000000001582       0x44 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_udivmodsi4.o)
-                0x0000000000001582                __udivmodsi4
- .text.libgcc   0x00000000000015c6        0xc /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_tablejump2.o)
-                0x00000000000015c6                __tablejump2__
+                0x00000000000015f2       0x44 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_udivmodsi4.o)
+                0x00000000000015f2                __udivmodsi4
+ .text.libgcc   0x0000000000001636        0xc /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_tablejump2.o)
+                0x0000000000001636                __tablejump2__
  .text.libgcc.prologue
-                0x00000000000015d2       0x38 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_prologue.o)
-                0x00000000000015d2                __prologue_saves__
+                0x0000000000001642       0x38 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_prologue.o)
+                0x0000000000001642                __prologue_saves__
  .text.libgcc.prologue
-                0x000000000000160a       0x36 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_epilogue.o)
-                0x000000000000160a                __epilogue_restores__
+                0x000000000000167a       0x36 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_epilogue.o)
+                0x000000000000167a                __epilogue_restores__
  .text.avr-libc
-                0x0000000000001640       0x16 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libc.a(strchr_P.o)
-                0x0000000000001640                strchr_P
+                0x00000000000016b0       0x16 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libc.a(strchr_P.o)
+                0x00000000000016b0                strchr_P
  .text.avr-libc
-                0x0000000000001656       0x60 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libc.a(fputc.o)
-                0x0000000000001656                fputc
+                0x00000000000016c6       0x60 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libc.a(fputc.o)
+                0x00000000000016c6                fputc
  .text.avr-libc
-                0x00000000000016b6       0xc0 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libc.a(ultoa_invert.o)
-                0x00000000000016b6                __ultoa_invert
-                0x0000000000001776                . = ALIGN (0x2)
+                0x0000000000001726       0xc0 /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/libc.a(ultoa_invert.o)
+                0x0000000000001726                __ultoa_invert
+                0x00000000000017e6                . = ALIGN (0x2)
  *(.fini9)
- .fini9         0x0000000000001776        0x0 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_exit.o)
-                0x0000000000001776                exit
-                0x0000000000001776                _exit
+ .fini9         0x00000000000017e6        0x0 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_exit.o)
+                0x00000000000017e6                exit
+                0x00000000000017e6                _exit
  *(.fini9)
  *(.fini8)
  *(.fini8)
@@ -883,11 +883,11 @@ END GROUP
  *(.fini1)
  *(.fini1)
  *(.fini0)
- .fini0         0x0000000000001776        0x4 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_exit.o)
+ .fini0         0x00000000000017e6        0x4 /usr/lib/gcc/avr/7.3.0/avr35/libgcc.a(_exit.o)
  *(.fini0)
-                0x000000000000177a                _etext = .
+                0x00000000000017ea                _etext = .
 
-.data           0x0000000000800100       0x3e load address 0x000000000000177a
+.data           0x0000000000800100       0x54 load address 0x00000000000017ea
                 0x0000000000800100                PROVIDE (__data_start, .)
  *(.data)
  .data          0x0000000000800100       0x1a Arduino-usbserial.o
@@ -895,39 +895,39 @@ END GROUP
  *(.data*)
  *(.gnu.linkonce.d*)
  *(.rodata)
- .rodata        0x000000000080011a       0x24 Arduino-usbserial.o
+ .rodata        0x000000000080011a       0x3a Arduino-usbserial.o
  *(.rodata*)
  *(.gnu.linkonce.r*)
-                0x000000000080013e                . = ALIGN (0x2)
-                0x000000000080013e                _edata = .
-                0x000000000080013e                PROVIDE (__data_end, .)
+                0x0000000000800154                . = ALIGN (0x2)
+                0x0000000000800154                _edata = .
+                0x0000000000800154                PROVIDE (__data_end, .)
 
-.bss            0x000000000080013e      0x140
-                0x000000000080013e                PROVIDE (__bss_start, .)
+.bss            0x0000000000800154      0x140
+                0x0000000000800154                PROVIDE (__bss_start, .)
  *(.bss)
- .bss           0x000000000080013e       0x23 Arduino-usbserial.o
+ .bss           0x0000000000800154       0x23 Arduino-usbserial.o
  *(.bss*)
  *(COMMON)
- COMMON         0x0000000000800161      0x111 Arduino-usbserial.o
-                0x0000000000800161                PulseMSRemaining
-                0x0000000000800164                USARTtoUSB_Buffer
-                0x00000000008001eb                USBtoUSART_Buffer
- COMMON         0x0000000000800272        0x3 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
-                0x0000000000800272                USB_CurrentlySelfPowered
-                0x0000000000800273                USB_RemoteWakeupEnabled
-                0x0000000000800274                USB_ConfigurationNumber
- COMMON         0x0000000000800275        0x9 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
-                0x0000000000800275                USB_IsInitialized
-                0x0000000000800276                USB_ControlRequest
-                0x000000000080027e                PROVIDE (__bss_end, .)
-                0x000000000000177a                __data_load_start = LOADADDR (.data)
-                0x00000000000017b8                __data_load_end = (__data_load_start + SIZEOF (.data))
+ COMMON         0x0000000000800177      0x111 Arduino-usbserial.o
+                0x0000000000800177                PulseMSRemaining
+                0x000000000080017a                USARTtoUSB_Buffer
+                0x0000000000800201                USBtoUSART_Buffer
+ COMMON         0x0000000000800288        0x3 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
+                0x0000000000800288                USB_CurrentlySelfPowered
+                0x0000000000800289                USB_RemoteWakeupEnabled
+                0x000000000080028a                USB_ConfigurationNumber
+ COMMON         0x000000000080028b        0x9 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
+                0x000000000080028b                USB_IsInitialized
+                0x000000000080028c                USB_ControlRequest
+                0x0000000000800294                PROVIDE (__bss_end, .)
+                0x00000000000017ea                __data_load_start = LOADADDR (.data)
+                0x000000000000183e                __data_load_end = (__data_load_start + SIZEOF (.data))
 
-.noinit         0x000000000080027e        0x0
+.noinit         0x0000000000800294        0x0
                 [!provide]                        PROVIDE (__noinit_start, .)
  *(.noinit*)
                 [!provide]                        PROVIDE (__noinit_end, .)
-                0x000000000080027e                _end = .
+                0x0000000000800294                _end = .
                 [!provide]                        PROVIDE (__heap_start, .)
 
 .eeprom         0x0000000000810000        0x0
@@ -1026,18 +1026,18 @@ END GROUP
 .debug_pubnames
  *(.debug_pubnames)
 
-.debug_info     0x0000000000000000     0x5eed
+.debug_info     0x0000000000000000     0x5ee4
  *(.debug_info .gnu.linkonce.wi.*)
  .debug_info    0x0000000000000000      0x6ba /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/crtatmega16u2.o
- .debug_info    0x00000000000006ba     0x168a Arduino-usbserial.o
- .debug_info    0x0000000000001d44      0x7d4 Descriptors.o
- .debug_info    0x0000000000002518     0x1748 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
- .debug_info    0x0000000000003c60      0x311 ../../LUFA/Drivers/USB/LowLevel/USBController.o
- .debug_info    0x0000000000003f71      0x4c5 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
- .debug_info    0x0000000000004436      0x9b6 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
- .debug_info    0x0000000000004dec       0x78 ../../LUFA/Drivers/USB/HighLevel/Events.o
- .debug_info    0x0000000000004e64      0x272 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
- .debug_info    0x00000000000050d6      0xe17 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+ .debug_info    0x00000000000006ba     0x1681 Arduino-usbserial.o
+ .debug_info    0x0000000000001d3b      0x7d4 Descriptors.o
+ .debug_info    0x000000000000250f     0x1748 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+ .debug_info    0x0000000000003c57      0x311 ../../LUFA/Drivers/USB/LowLevel/USBController.o
+ .debug_info    0x0000000000003f68      0x4c5 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+ .debug_info    0x000000000000442d      0x9b6 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
+ .debug_info    0x0000000000004de3       0x78 ../../LUFA/Drivers/USB/HighLevel/Events.o
+ .debug_info    0x0000000000004e5b      0x272 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
+ .debug_info    0x00000000000050cd      0xe17 ../../LUFA/Drivers/USB/Class/Device/CDC.o
 
 .debug_abbrev   0x0000000000000000     0x1a6d
  *(.debug_abbrev)
@@ -1052,30 +1052,30 @@ END GROUP
  .debug_abbrev  0x0000000000001560      0x170 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
  .debug_abbrev  0x00000000000016d0      0x39d ../../LUFA/Drivers/USB/Class/Device/CDC.o
 
-.debug_line     0x0000000000000000     0x3117
+.debug_line     0x0000000000000000     0x314c
  *(.debug_line .debug_line.* .debug_line_end)
  .debug_line    0x0000000000000000       0x1a /usr/lib/gcc/avr/7.3.0/../../../avr/lib/avr35/crtatmega16u2.o
- .debug_line    0x000000000000001a      0xa09 Arduino-usbserial.o
- .debug_line    0x0000000000000a23      0x1b7 Descriptors.o
- .debug_line    0x0000000000000bda     0x12eb ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
- .debug_line    0x0000000000001ec5      0x24c ../../LUFA/Drivers/USB/LowLevel/USBController.o
- .debug_line    0x0000000000002111      0x346 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
- .debug_line    0x0000000000002457      0x42e ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
- .debug_line    0x0000000000002885       0x5d ../../LUFA/Drivers/USB/HighLevel/Events.o
- .debug_line    0x00000000000028e2      0x16f ../../LUFA/Drivers/USB/HighLevel/USBTask.o
- .debug_line    0x0000000000002a51      0x6c6 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+ .debug_line    0x000000000000001a      0xa3e Arduino-usbserial.o
+ .debug_line    0x0000000000000a58      0x1b7 Descriptors.o
+ .debug_line    0x0000000000000c0f     0x12eb ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+ .debug_line    0x0000000000001efa      0x24c ../../LUFA/Drivers/USB/LowLevel/USBController.o
+ .debug_line    0x0000000000002146      0x346 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+ .debug_line    0x000000000000248c      0x42e ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
+ .debug_line    0x00000000000028ba       0x5d ../../LUFA/Drivers/USB/HighLevel/Events.o
+ .debug_line    0x0000000000002917      0x16f ../../LUFA/Drivers/USB/HighLevel/USBTask.o
+ .debug_line    0x0000000000002a86      0x6c6 ../../LUFA/Drivers/USB/Class/Device/CDC.o
 
-.debug_frame    0x0000000000000000      0x8ec
+.debug_frame    0x0000000000000000      0x8dc
  *(.debug_frame)
- .debug_frame   0x0000000000000000      0x13c Arduino-usbserial.o
- .debug_frame   0x000000000000013c       0x24 Descriptors.o
- .debug_frame   0x0000000000000160      0x42c ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
- .debug_frame   0x000000000000058c       0x44 ../../LUFA/Drivers/USB/LowLevel/USBController.o
- .debug_frame   0x00000000000005d0      0x11c ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
- .debug_frame   0x00000000000006ec       0x3c ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
- .debug_frame   0x0000000000000728       0x24 ../../LUFA/Drivers/USB/HighLevel/Events.o
- .debug_frame   0x000000000000074c       0x2c ../../LUFA/Drivers/USB/HighLevel/USBTask.o
- .debug_frame   0x0000000000000778      0x174 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+ .debug_frame   0x0000000000000000      0x12c Arduino-usbserial.o
+ .debug_frame   0x000000000000012c       0x24 Descriptors.o
+ .debug_frame   0x0000000000000150      0x42c ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+ .debug_frame   0x000000000000057c       0x44 ../../LUFA/Drivers/USB/LowLevel/USBController.o
+ .debug_frame   0x00000000000005c0      0x11c ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+ .debug_frame   0x00000000000006dc       0x3c ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
+ .debug_frame   0x0000000000000718       0x24 ../../LUFA/Drivers/USB/HighLevel/Events.o
+ .debug_frame   0x000000000000073c       0x2c ../../LUFA/Drivers/USB/HighLevel/USBTask.o
+ .debug_frame   0x0000000000000768      0x174 ../../LUFA/Drivers/USB/Class/Device/CDC.o
 
 .debug_str      0x0000000000000000     0x21a1
  *(.debug_str)
@@ -1099,16 +1099,16 @@ END GROUP
  .debug_str     0x0000000000002044      0x15d ../../LUFA/Drivers/USB/Class/Device/CDC.o
                                         0xacd (size before relaxing)
 
-.debug_loc      0x0000000000000000     0x3ca8
+.debug_loc      0x0000000000000000     0x3c85
  *(.debug_loc)
- .debug_loc     0x0000000000000000      0xbc5 Arduino-usbserial.o
- .debug_loc     0x0000000000000bc5      0x17a Descriptors.o
- .debug_loc     0x0000000000000d3f     0x2132 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
- .debug_loc     0x0000000000002e71       0x13 ../../LUFA/Drivers/USB/LowLevel/USBController.o
- .debug_loc     0x0000000000002e84      0x26e ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
- .debug_loc     0x00000000000030f2      0x313 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
- .debug_loc     0x0000000000003405       0x49 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
- .debug_loc     0x000000000000344e      0x85a ../../LUFA/Drivers/USB/Class/Device/CDC.o
+ .debug_loc     0x0000000000000000      0xba2 Arduino-usbserial.o
+ .debug_loc     0x0000000000000ba2      0x17a Descriptors.o
+ .debug_loc     0x0000000000000d1c     0x2132 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+ .debug_loc     0x0000000000002e4e       0x13 ../../LUFA/Drivers/USB/LowLevel/USBController.o
+ .debug_loc     0x0000000000002e61      0x26e ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+ .debug_loc     0x00000000000030cf      0x313 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
+ .debug_loc     0x00000000000033e2       0x49 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
+ .debug_loc     0x000000000000342b      0x85a ../../LUFA/Drivers/USB/Class/Device/CDC.o
 
 .debug_macinfo
  *(.debug_macinfo)
@@ -1128,17 +1128,17 @@ END GROUP
 .debug_pubtypes
  *(.debug_pubtypes)
 
-.debug_ranges   0x0000000000000000      0x4b0
+.debug_ranges   0x0000000000000000      0x4c8
  *(.debug_ranges)
- .debug_ranges  0x0000000000000000      0x158 Arduino-usbserial.o
- .debug_ranges  0x0000000000000158       0x28 Descriptors.o
- .debug_ranges  0x0000000000000180      0x168 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
- .debug_ranges  0x00000000000002e8       0x20 ../../LUFA/Drivers/USB/LowLevel/USBController.o
- .debug_ranges  0x0000000000000308       0x28 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
- .debug_ranges  0x0000000000000330       0xb0 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
- .debug_ranges  0x00000000000003e0       0x10 ../../LUFA/Drivers/USB/HighLevel/Events.o
- .debug_ranges  0x00000000000003f0       0x10 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
- .debug_ranges  0x0000000000000400       0xb0 ../../LUFA/Drivers/USB/Class/Device/CDC.o
+ .debug_ranges  0x0000000000000000      0x170 Arduino-usbserial.o
+ .debug_ranges  0x0000000000000170       0x28 Descriptors.o
+ .debug_ranges  0x0000000000000198      0x168 ../../LUFA/Drivers/USB/LowLevel/Endpoint.o
+ .debug_ranges  0x0000000000000300       0x20 ../../LUFA/Drivers/USB/LowLevel/USBController.o
+ .debug_ranges  0x0000000000000320       0x28 ../../LUFA/Drivers/USB/LowLevel/USBInterrupt.o
+ .debug_ranges  0x0000000000000348       0xb0 ../../LUFA/Drivers/USB/HighLevel/DeviceStandardReq.o
+ .debug_ranges  0x00000000000003f8       0x10 ../../LUFA/Drivers/USB/HighLevel/Events.o
+ .debug_ranges  0x0000000000000408       0x10 ../../LUFA/Drivers/USB/HighLevel/USBTask.o
+ .debug_ranges  0x0000000000000418       0xb0 ../../LUFA/Drivers/USB/Class/Device/CDC.o
 
 .debug_macro
  *(.debug_macro)

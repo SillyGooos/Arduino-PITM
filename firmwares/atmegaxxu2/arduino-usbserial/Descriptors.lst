@@ -552,16 +552,16 @@
  274               		.file 9 "Descriptors.h"
 DEFINED SYMBOLS
                             *ABS*:0000000000000000 Descriptors.c
-     /tmp/cc8EYmVv.s:2      *ABS*:000000000000003e __SP_H__
-     /tmp/cc8EYmVv.s:3      *ABS*:000000000000003d __SP_L__
-     /tmp/cc8EYmVv.s:4      *ABS*:000000000000003f __SREG__
-     /tmp/cc8EYmVv.s:5      *ABS*:0000000000000000 __tmp_reg__
-     /tmp/cc8EYmVv.s:6      *ABS*:0000000000000001 __zero_reg__
-     /tmp/cc8EYmVv.s:13     .text.CALLBACK_USB_GetDescriptor:0000000000000000 CALLBACK_USB_GetDescriptor
-     /tmp/cc8EYmVv.s:250    .progmem.data:0000000000000090 DeviceDescriptor
-     /tmp/cc8EYmVv.s:188    .progmem.data:0000000000000052 ConfigurationDescriptor
-     /tmp/cc8EYmVv.s:181    .progmem.data:000000000000004e LanguageString
-     /tmp/cc8EYmVv.s:149    .progmem.data:000000000000001a ManufacturerString
-     /tmp/cc8EYmVv.s:130    .progmem.data:0000000000000000 ProductString
+     /tmp/ccd1XE7X.s:2      *ABS*:000000000000003e __SP_H__
+     /tmp/ccd1XE7X.s:3      *ABS*:000000000000003d __SP_L__
+     /tmp/ccd1XE7X.s:4      *ABS*:000000000000003f __SREG__
+     /tmp/ccd1XE7X.s:5      *ABS*:0000000000000000 __tmp_reg__
+     /tmp/ccd1XE7X.s:6      *ABS*:0000000000000001 __zero_reg__
+     /tmp/ccd1XE7X.s:13     .text.CALLBACK_USB_GetDescriptor:0000000000000000 CALLBACK_USB_GetDescriptor
+     /tmp/ccd1XE7X.s:250    .progmem.data:0000000000000090 DeviceDescriptor
+     /tmp/ccd1XE7X.s:188    .progmem.data:0000000000000052 ConfigurationDescriptor
+     /tmp/ccd1XE7X.s:181    .progmem.data:000000000000004e LanguageString
+     /tmp/ccd1XE7X.s:149    .progmem.data:000000000000001a ManufacturerString
+     /tmp/ccd1XE7X.s:130    .progmem.data:0000000000000000 ProductString
 
 NO UNDEFINED SYMBOLS
